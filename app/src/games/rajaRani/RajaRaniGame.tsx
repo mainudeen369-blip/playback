@@ -9,14 +9,14 @@ import { dealPlayers, findByRole } from './logic'
 import PaperChit from './PaperChit'
 import type { Phase, Player, Role } from './types'
 
-type Props = { onExit: () => void }
+type Props = { onExit: () => void; initialRoom?: Room | null }
 type Mode = 'menu' | 'local' | 'online'
 
-export default function RajaRaniGame({ onExit }: Props) {
+export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
   const { user, refresh } = useAuth()
   const { lang, t } = useLanguage()
-  const [mode, setMode] = useState<Mode>('menu')
-  const [phase, setPhase] = useState<Phase>('lobby')
+  const [mode, setMode] = useState<Mode>(initialRoom ? 'online' : 'menu')
+  const [phase, setPhase] = useState<Phase>(initialRoom ? 'lobby' : 'lobby')
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4'])
   const [players, setPlayers] = useState<Player[]>([])
   const [turnIndex, setTurnIndex] = useState(0)
@@ -24,14 +24,20 @@ export default function RajaRaniGame({ onExit }: Props) {
   const [accusation, setAccusation] = useState<string | null>(null)
   const [caught, setCaught] = useState<boolean | null>(null)
   const [popupPoints, setPopupPoints] = useState<number | null>(null)
-  const [room, setRoom] = useState<Room | null>(null)
+  const [room, setRoom] = useState<Room | null>(initialRoom)
   const [joinCode, setJoinCode] = useState('')
   const [error, setError] = useState('')
   const [socket, setSocket] = useState<Socket | null>(null)
+  const [copied, setCopied] = useState(false)
 
   const turnPlayer = players[turnIndex]
   const sipahi = useMemo(() => findByRole(players, 'Sipahi'), [players])
   const chor = useMemo(() => findByRole(players, 'Chor'), [players])
+
+  useEffect(() => {
+    if (initialRoom) applyOnlineRoom(initialRoom)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     if (mode !== 'online' || !room?.code) return
@@ -270,6 +276,18 @@ export default function RajaRaniGame({ onExit }: Props) {
                 <p className="text-xs font-bold tracking-[0.14em] text-[#ffd27c] uppercase">{t('roomCode')}</p>
                 <p className="font-display text-4xl font-extrabold tracking-[0.2em]">{room.code}</p>
                 <p className="text-sm text-[#d8cfc0]">{t('waitingPlayers')}</p>
+                <button
+                  type="button"
+                  className="mt-3 min-h-10 rounded-full bg-[#ffa66e] px-4 text-sm font-extrabold text-[#2b2033]"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(room.code).then(() => {
+                      setCopied(true)
+                      window.setTimeout(() => setCopied(false), 1500)
+                    })
+                  }}
+                >
+                  {copied ? 'Copied!' : 'Copy code'}
+                </button>
               </div>
               <ul className="space-y-2">
                 {room.players.map((p) => (
@@ -277,9 +295,19 @@ export default function RajaRaniGame({ onExit }: Props) {
                     {p.displayName} {p.userId === room.hostId ? `· ${t('host')}` : ''}
                   </li>
                 ))}
+                {Array.from({ length: Math.max(0, 4 - room.players.length) }).map((_, i) => (
+                  <li key={`empty-${i}`} className="rounded-xl border border-dashed border-[#d7c4a4] px-3 py-2 text-sm font-semibold text-[#8a7d6c]">
+                    Empty seat
+                  </li>
+                ))}
               </ul>
               {user?.id === room.hostId ? (
-                <button type="button" onClick={() => void startOnline()} className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white">
+                <button
+                  type="button"
+                  disabled={room.players.length !== 4}
+                  onClick={() => void startOnline()}
+                  className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white disabled:opacity-50"
+                >
                   {room.players.length === 4 ? t('startGame') : t('needFour')}
                 </button>
               ) : (

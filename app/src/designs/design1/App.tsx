@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 const glyphs: Record<string, ReactNode> = {
   home: <><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/></>,
@@ -123,20 +123,49 @@ function SectionTitle({ title, action }: { title: string; action?: ReactNode }) 
   </div>
 }
 
-function RoomActions({ open }: { open: (panel: Panel) => void }) {
-  return <div className="grid grid-cols-2 gap-2.5">
-    {[{type: 'create', name: 'Create Room', icon: 'plus'}, {type: 'join', name: 'Join Room', icon: 'join'}].map(({ type, name, icon }) => <button key={name} type="button" onClick={() => open({type: type === 'create' ? 'create' : 'join'})} className={`flex min-h-12 items-center justify-center gap-2 rounded-[14px] border border-ink text-sm font-extrabold ${type === 'create' ? 'bg-ink text-[#fff7e9] hover:bg-[#302d4e]' : 'bg-[#fffaf1] hover:bg-[#f9e8ce]'}`}><Icon name={icon} size={17}/>{name}</button>)}
-  </div>
+function RoomActions({ onOpenFriends }: { onOpenFriends?: (mode?: 'menu' | 'create' | 'join') => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-2.5">
+      {(
+        [
+          { type: 'create' as const, name: 'Create Room', icon: 'plus' },
+          { type: 'join' as const, name: 'Join Room', icon: 'join' },
+        ] as const
+      ).map(({ type, name, icon }) => (
+        <button
+          key={name}
+          type="button"
+          onClick={() => onOpenFriends?.(type)}
+          className={`flex min-h-12 items-center justify-center gap-2 rounded-[14px] border border-ink text-sm font-extrabold ${type === 'create' ? 'bg-ink text-[#fff7e9] hover:bg-[#302d4e]' : 'bg-[#fffaf1] hover:bg-[#f9e8ce]'}`}
+        >
+          <Icon name={icon} size={17} />
+          {name}
+        </button>
+      ))}
+    </div>
+  )
 }
 
-export default function App({ onPlayRajaRani }: { onPlayRajaRani?: () => void }) {
+export type HomeGameId = 'raja-rani' | 'finger-cricket' | 'book-cricket' | 'dots-boxes'
+
+const gameIdByName: Record<string, HomeGameId> = {
+  'Raja Rani': 'raja-rani',
+  'Finger Cricket': 'finger-cricket',
+  'Book Cricket': 'book-cricket',
+  'Dots & Boxes': 'dots-boxes',
+}
+
+export default function App({
+  onPlayGame,
+  onOpenFriends,
+}: {
+  onPlayGame?: (id: HomeGameId) => void
+  onOpenFriends?: (mode?: 'menu' | 'create' | 'join') => void
+}) {
   const [tab, setTab] = useState<Tab>('Home')
   const [filter, setFilter] = useState('All')
   const [panel, setPanel] = useState<Panel | null>(null)
   const [imageFailed, setImageFailed] = useState(false)
-  const [roomDraft, setRoomDraft] = useState('')
-  const [roomCode, setRoomCode] = useState('')
-  const [joinMessage, setJoinMessage] = useState('')
   const [dailyPick, setDailyPick] = useState<number | null>(null)
   const [dailyTarget, setDailyTarget] = useState<number | null>(null)
   const [done, setDone] = useState(false)
@@ -155,21 +184,13 @@ export default function App({ onPlayRajaRani }: { onPlayRajaRani?: () => void })
 
   function open(next: Panel) {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    setPanel(next); setRoomDraft(''); setJoinMessage('')
-    if (next.type === 'create' && !roomCode) {
-      setRoomCode(Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join(''))
-    }
+    setPanel(next)
   }
 
   function close() {
     dialog.current?.close()
     setPanel(null)
     opener.current?.focus()
-  }
-
-  function join(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setJoinMessage(roomDraft === roomCode && roomCode ? 'You joined your room preview.' : 'No matching room in this preview. Create a room first, then try its code.')
   }
 
   function playDaily(pick: number) {
@@ -226,7 +247,7 @@ export default function App({ onPlayRajaRani }: { onPlayRajaRani?: () => void })
           <section ref={multiplayer} tabIndex={-1} aria-label="Multiplayer" className="rounded-[18px] border border-[#e6d9c6] bg-[#f5ead8] p-3 focus-visible:outline-2 focus-visible:outline-offset-2">
             <h2 className="font-display text-[22px] font-extrabold tracking-[-0.055em]">Multiplayer</h2>
             <p className="mb-2.5 text-sm font-semibold text-muted">Round up the old gang.</p>
-            <RoomActions open={open}/>
+            <RoomActions onOpenFriends={onOpenFriends}/>
           </section>
 
           <section aria-label="Daily Challenge">
@@ -241,7 +262,20 @@ export default function App({ onPlayRajaRani }: { onPlayRajaRani?: () => void })
             <div aria-label="Filter games" className="flex flex-wrap gap-2">{['All', ...categories.map(category => category.name)].map(name => <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)} className={`min-h-11 rounded-full border border-ink px-3 text-sm font-extrabold ${filter === name ? 'bg-ink text-cream' : 'bg-[#fff9ee]'}`}>{name}</button>)}</div>
             <div className="grid grid-cols-2 gap-2.5">{games.filter(game => filter === 'All' || game.category === filter).map(game => <GameCard key={game.name} game={game} onClick={() => open({type: 'game', game})}/>)}</div>
           </>}
-          {tab === 'Friends' && <section className="space-y-3 rounded-[20px] bg-[#f5ead8] p-4"><h2 className="font-display text-2xl font-extrabold tracking-tight">Round up the old gang</h2><p className="text-sm text-muted">Try creating or joining a room on this device. Live multiplayer isn’t connected in this preview.</p><RoomActions open={open}/></section>}
+          {tab === 'Friends' && (
+            <section className="space-y-3 rounded-[20px] bg-[#f5ead8] p-4">
+              <h2 className="font-display text-2xl font-extrabold tracking-tight">Round up the old gang</h2>
+              <p className="text-sm text-muted">Create a room, share the code, and play Raja Rani online with friends.</p>
+              <RoomActions onOpenFriends={onOpenFriends} />
+              <button
+                type="button"
+                onClick={() => onOpenFriends?.('menu')}
+                className="min-h-11 w-full rounded-xl bg-ink text-sm font-extrabold text-cream"
+              >
+                Open friends lobby
+              </button>
+            </section>
+          )}
           {tab === 'Profile' && <section className="space-y-3 rounded-[20px] bg-[#f5ead8] p-4"><Avatar large/><h2 className="font-display text-2xl font-extrabold">Guest Player</h2><p className="text-sm text-muted">You’re playing in preview mode. Your activity is available for this session only.</p><div className="rounded-xl bg-cream p-3 text-sm font-extrabold">Daily Challenge: {done ? 'Complete' : 'Not yet complete'}</div></section>}
         </div>}
       </main>
@@ -261,9 +295,60 @@ export default function App({ onPlayRajaRani }: { onPlayRajaRani?: () => void })
             <h2 id="panel-title" className="font-display text-[26px] font-extrabold tracking-[-0.055em]">{panel.type === 'game' ? panel.game.name : panel.type === 'create' ? 'Create Room' : panel.type === 'join' ? 'Join Room' : 'Daily Challenge'}</h2>
             <button type="button" aria-label="Close dialog" onClick={close} className="grid size-11 shrink-0 place-items-center rounded-full bg-[#efe4d4]"><Icon name="close"/></button>
           </div>
-          {panel.type === 'game' && <><div className={`mx-auto aspect-square w-full max-w-[200px] overflow-hidden rounded-[16px] ${panel.game.tone}`}><GameArt kind={panel.game.icon}/></div><p className="text-sm font-extrabold text-[#913a22]">{panel.game.category} · {panel.game.players}</p><h3 className="font-extrabold">How to play</h3><p className="text-sm leading-relaxed text-muted">{panel.game.rules}</p>{panel.game.name === 'Raja Rani' && onPlayRajaRani ? <button type="button" onClick={() => { close(); onPlayRajaRani() }} className={`min-h-11 w-full rounded-xl text-sm font-extrabold text-white ${panel.game.play}`}>Play Raja Rani — open the chits</button> : null}</>}
-          {panel.type === 'create' && <><p className="text-sm text-muted">Use this code to try the Join Room flow on this device. It won’t connect other devices.</p><p className="rounded-xl bg-[#f5ead8] p-3 text-center font-display text-3xl font-extrabold tracking-[0.18em]">{roomCode}</p></>}
-          {panel.type === 'join' && <form onSubmit={join} className="space-y-2.5"><label htmlFor="room-code" className="block text-sm font-extrabold">Room code</label><input id="room-code" value={roomDraft} onChange={event => {setRoomDraft(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setJoinMessage('')}} maxLength={6} placeholder="Enter 6 characters" className="min-h-11 w-full rounded-xl border border-[#8a7768] bg-[#fffaf1] px-3 text-sm"/><button type="submit" disabled={roomDraft.length !== 6} className="min-h-11 w-full rounded-xl bg-ink text-sm font-extrabold text-cream disabled:bg-[#e5d9c8] disabled:text-muted">Join preview room</button><p role="status" className="text-sm text-muted">{joinMessage}</p></form>}
+          {panel.type === 'game' && (
+            <>
+              <div className={`mx-auto aspect-square w-full max-w-[200px] overflow-hidden rounded-[16px] ${panel.game.tone}`}>
+                <GameArt kind={panel.game.icon} />
+              </div>
+              <p className="text-sm font-extrabold text-[#913a22]">
+                {panel.game.category} · {panel.game.players}
+              </p>
+              <h3 className="font-extrabold">How to play</h3>
+              <p className="text-sm leading-relaxed text-muted">{panel.game.rules}</p>
+              {onPlayGame && gameIdByName[panel.game.name] ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    close()
+                    onPlayGame(gameIdByName[panel.game.name])
+                  }}
+                  className={`min-h-11 w-full rounded-xl text-sm font-extrabold text-white ${panel.game.play}`}
+                >
+                  Play {panel.game.name}
+                </button>
+              ) : null}
+            </>
+          )}
+          {panel.type === 'create' && (
+            <div className="space-y-3">
+              <p className="text-sm text-muted">Opens the live friends lobby so you can share a real room code.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  close()
+                  onOpenFriends?.('create')
+                }}
+                className="min-h-11 w-full rounded-xl bg-ink text-sm font-extrabold text-cream"
+              >
+                Create live room
+              </button>
+            </div>
+          )}
+          {panel.type === 'join' && (
+            <div className="space-y-3">
+              <p className="text-sm text-muted">Join a friend’s room with their 4-letter code.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  close()
+                  onOpenFriends?.('join')
+                }}
+                className="min-h-11 w-full rounded-xl bg-ink text-sm font-extrabold text-cream"
+              >
+                Open join lobby
+              </button>
+            </div>
+          )}
           {panel.type === 'daily' && <><p className="text-sm text-muted">Finger Cricket twist: match the bowler’s number to take a wicket. Pick a number from 1 to 6.</p><div className="grid grid-cols-6 gap-1.5">{[1, 2, 3, 4, 5, 6].map(number => <button key={number} type="button" disabled={done} aria-label={`Pick ${number}`} onClick={() => playDaily(number)} className="min-h-11 rounded-lg bg-[#fbe5a7] font-extrabold enabled:hover:bg-[#fad477] disabled:bg-[#efe4d4]">{number}</button>)}</div><p role="status" className="text-sm font-bold text-muted">{done ? `Wicket! You both picked ${dailyTarget}. Challenge complete.` : dailyTarget !== null ? `You picked ${dailyPick} and the bowler picked ${dailyTarget}. Try again!` : ''}</p></>}
         </div>}
       </dialog>

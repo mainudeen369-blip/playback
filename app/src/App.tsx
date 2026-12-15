@@ -2,17 +2,31 @@ import { useState } from 'react'
 import AdminPage from './admin/AdminPage'
 import { useAuth } from './auth/AuthContext'
 import AuthGate from './components/AuthGate'
+import FriendsLobby from './components/FriendsLobby'
 import LanguageGate from './components/LanguageGate'
-import Home from './designs/design1/App'
+import Home, { type HomeGameId } from './designs/design1/App'
+import BookCricketGame from './games/bookCricket/BookCricketGame'
+import DotsBoxesGame from './games/dotsBoxes/DotsBoxesGame'
+import FingerCricketGame from './games/fingerCricket/FingerCricketGame'
 import RajaRaniGame from './games/rajaRani/RajaRaniGame'
 import { useLanguage } from './i18n/LanguageContext'
+import type { Room } from './api/client'
 
-type Screen = 'home' | 'raja-rani' | 'admin'
+type Screen =
+  | 'home'
+  | 'raja-rani'
+  | 'finger-cricket'
+  | 'book-cricket'
+  | 'dots-boxes'
+  | 'friends'
+  | 'admin'
 
 export default function App() {
   const { picked, t, setLang, lang, options } = useLanguage()
   const { user, ready, logout } = useAuth()
   const [screen, setScreen] = useState<Screen>('home')
+  const [friendsMode, setFriendsMode] = useState<'menu' | 'create' | 'join'>('menu')
+  const [rajaRoom, setRajaRoom] = useState<Room | null>(null)
 
   if (!picked) return <LanguageGate />
   if (!ready) {
@@ -24,8 +38,43 @@ export default function App() {
   }
   if (!user) return <AuthGate />
 
-  if (screen === 'raja-rani') return <RajaRaniGame onExit={() => setScreen('home')} />
+  if (screen === 'raja-rani') {
+    return (
+      <RajaRaniGame
+        initialRoom={rajaRoom}
+        onExit={() => {
+          setRajaRoom(null)
+          setScreen('home')
+        }}
+      />
+    )
+  }
+  if (screen === 'finger-cricket') return <FingerCricketGame onExit={() => setScreen('home')} />
+  if (screen === 'book-cricket') return <BookCricketGame onExit={() => setScreen('home')} />
+  if (screen === 'dots-boxes') return <DotsBoxesGame onExit={() => setScreen('home')} />
+  if (screen === 'friends') {
+    return (
+      <FriendsLobby
+        initialMode={friendsMode}
+        onExit={() => setScreen('home')}
+        onEnterRajaRani={(room) => {
+          setRajaRoom(room)
+          setScreen('raja-rani')
+        }}
+      />
+    )
+  }
   if (screen === 'admin') return <AdminPage onExit={() => setScreen('home')} />
+
+  function playGame(id: HomeGameId) {
+    setRajaRoom(null)
+    setScreen(id)
+  }
+
+  function openFriends(mode: 'menu' | 'create' | 'join' = 'menu') {
+    setFriendsMode(mode)
+    setScreen('friends')
+  }
 
   return (
     <>
@@ -57,7 +106,7 @@ export default function App() {
           </button>
         </div>
       </div>
-      <Home onPlayRajaRani={() => setScreen('raja-rani')} />
+      <Home onPlayGame={playGame} onOpenFriends={openFriends} />
     </>
   )
 }

@@ -27,7 +27,8 @@ npm run dev
 **Admin:** `admin` / `playback123`  
 **Default language:** English (asked on first launch)  
 **Auth:** Guest or Create account  
-**Raja Rani:** pass-and-play or online room + points on unfold  
+**Games:** Raja Rani (local + online rooms), Finger Cricket, Book Cricket, Dots & Boxes (pass-and-play)  
+**Friends:** Create/join room with shareable code → Raja Rani online  
 
 ## Hosting
 
