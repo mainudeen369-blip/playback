@@ -203,10 +203,7 @@ export default function App({
 
   return <div className="flex min-h-dvh justify-center bg-[#e9dfcf] sm:items-center sm:bg-[radial-gradient(ellipse_at_50%_38%,#faf1de_0%,#e9ddcc_68%,#e2d4c4_100%)] sm:p-6">
     <div className="relative flex h-dvh w-full max-w-[393px] flex-col overflow-hidden bg-cream text-ink sm:h-[min(852px,calc(100dvh-48px))] sm:rounded-[34px] sm:ring-1 sm:ring-[#26213a]/10 sm:shadow-[0_24px_90px_#35263b22,0_4px_16px_#35263b14]">
-      <div className="flex h-[28px] shrink-0 items-center justify-between px-6 pt-1 text-[14px] font-extrabold" aria-hidden="true">
-        <span>9:41</span><svg width="54" height="14" viewBox="0 0 54 14" fill="currentColor"><path d="M1 11 13 2v9z"/><path d="M17 5a11 11 0 0 1 15 0l-7.5 7z"/><rect x="36" y="3" width="15" height="8" rx="2"/><rect x="52" y="5" width="1.5" height="4" rx=".5"/></svg>
-      </div>
-      <main ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <main ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tab === 'Home' ? <div className="space-y-[13px] px-4 pb-5 pt-1">
           {sessionBar ? <div className="mb-1">{sessionBar}</div> : null}
           <header className="flex min-h-[53px] items-center justify-between gap-3">

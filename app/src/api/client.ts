@@ -27,7 +27,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     )
   }
   const data = await res.json().catch(() => ({} as { error?: string }))
-  if (!res.ok) throw new Error((data as { error?: string }).error || `Request failed (${res.status})`)
+  if (!res.ok) {
+    const msg = (data as { error?: string }).error || `Request failed (${res.status})`
+    throw new Error(res.status === 401 ? `401 ${msg}` : msg)
+  }
   return data as T
 }
 

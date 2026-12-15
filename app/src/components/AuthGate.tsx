@@ -3,10 +3,10 @@ import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useLanguage } from '../i18n/LanguageContext'
 
-function randomGuestLabel() {
+function randomGuestSuggestion() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
   let code = ''
-  for (let i = 0; i < 5; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)]
+  for (let i = 0; i < 4; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)]
   return `Guest-${code}`
 }
 
@@ -14,7 +14,7 @@ export default function AuthGate() {
   const { guest, login, register, loading } = useAuth()
   const { lang, t } = useLanguage()
   const [mode, setMode] = useState<'pick' | 'login' | 'register'>('pick')
-  const [guestName] = useState(() => randomGuestLabel())
+  const [guestName, setGuestName] = useState(() => randomGuestSuggestion())
   const [displayName, setDisplayName] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -58,7 +58,11 @@ export default function AuthGate() {
       await action()
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed'
-      setError(msg === 'Failed to fetch' ? `Network error talking to ${api.base || 'API'}. Render free tier may be asleep — wait 30s and retry.` : msg)
+      setError(
+        /fetch|network|reach/i.test(msg)
+          ? `Network error talking to ${api.base || 'API'}. Render free tier may be asleep — wait 30s and retry.`
+          : msg,
+      )
     }
   }
 
@@ -67,7 +71,7 @@ export default function AuthGate() {
       <div className="w-full max-w-md rounded-[28px] border border-[#d7c4a4] bg-[#fff9ef] p-6 shadow-xl">
         <p className="text-xs font-extrabold tracking-[0.16em] text-[#913a22] uppercase">{t('appName')}</p>
         <h1 className="font-display mt-2 text-3xl font-extrabold tracking-tight">{t('welcome')}</h1>
-        <p className="mt-1 text-sm text-[#594e60]">Sign in to play games and join friend rooms.</p>
+        <p className="mt-1 text-sm text-[#594e60]">Sign in once — you stay logged in until you log out.</p>
 
         {apiOk === false ? (
           <p className="mt-3 rounded-xl bg-[#fee2e2] px-3 py-2 text-sm font-semibold text-[#b91c1c]">API offline — guest/login will fail until Render wakes.</p>
@@ -79,18 +83,32 @@ export default function AuthGate() {
 
         {mode === 'pick' && (
           <div className="mt-5 space-y-3">
-            <div className="rounded-2xl border border-[#e5d8c5] bg-white p-3">
-              <p className="text-xs font-bold tracking-wide text-[#594e60] uppercase">Your guest ID</p>
-              <p className="font-mono text-xl font-extrabold tracking-wide text-[#211e37]">{guestName}</p>
-              <p className="mt-1 text-xs text-[#594e60]">Unique for this session. Server will lock it in when you continue.</p>
-            </div>
+            <label className="block rounded-2xl border border-[#e5d8c5] bg-white p-3">
+              <span className="text-xs font-bold tracking-wide text-[#594e60] uppercase">Guest name (your choice)</span>
+              <div className="mt-2 flex gap-2">
+                <input
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value.slice(0, 24))}
+                  placeholder="e.g. Haja"
+                  className="min-h-11 flex-1 rounded-xl border border-[#cbb896] bg-[#fffaf1] px-3 text-sm font-extrabold"
+                />
+                <button
+                  type="button"
+                  onClick={() => setGuestName(randomGuestSuggestion())}
+                  className="rounded-xl border border-[#cbb896] bg-[#fff9ef] px-3 text-xs font-extrabold"
+                >
+                  Random
+                </button>
+              </div>
+              <p className="mt-1 text-xs text-[#594e60]">Must be unique. Kept until you log out (survives refresh).</p>
+            </label>
             <button
               type="button"
-              disabled={loading || apiOk === false}
-              onClick={() => run(() => guest(guestName, lang))}
+              disabled={loading || apiOk === false || !guestName.trim()}
+              onClick={() => run(() => guest(guestName.trim(), lang))}
               className="min-h-12 w-full rounded-xl bg-[#c2410c] text-sm font-extrabold text-white disabled:opacity-50"
             >
-              {loading ? 'Signing in…' : `${t('guest')} (${guestName})`}
+              {loading ? 'Signing in…' : t('guest')}
             </button>
             <button
               type="button"

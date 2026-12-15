@@ -1,6 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, type User } from '../api/client'
 
+const TOKEN_KEY = 'playback.token'
+const USER_KEY = 'playback.user'
+
 type Ctx = {
   user: User | null
   loading: boolean
@@ -15,24 +18,65 @@ type Ctx = {
 
 const AuthContext = createContext<Ctx | null>(null)
 
+function readCachedUser(): User | null {
+  try {
+    const raw = localStorage.getItem(USER_KEY)
+    if (!raw) return null
+    return JSON.parse(raw) as User
+  } catch {
+    return null
+  }
+}
+
+function writeCachedUser(user: User | null) {
+  try {
+    if (!user) localStorage.removeItem(USER_KEY)
+    else localStorage.setItem(USER_KEY, JSON.stringify(user))
+  } catch {
+    /* ignore */
+  }
+}
+
+function isAuthError(err: unknown) {
+  const msg = err instanceof Error ? err.message : String(err)
+  return /\b401\b|login required|invalid token|unauthorized/i.test(msg)
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null)
+  const [user, setUser] = useState<User | null>(() => {
+    try {
+      if (!localStorage.getItem(TOKEN_KEY)) return null
+      return readCachedUser()
+    } catch {
+      return null
+    }
+  })
   const [loading, setLoading] = useState(false)
   const [ready, setReady] = useState(false)
 
   async function refresh() {
-    const token = localStorage.getItem('playback.token')
+    const token = localStorage.getItem(TOKEN_KEY)
+    const cached = readCachedUser()
     if (!token) {
       setUser(null)
+      writeCachedUser(null)
       setReady(true)
       return
     }
+    if (cached) setUser(cached)
     try {
-      const { user } = await api.me()
-      setUser(user)
-    } catch {
-      localStorage.removeItem('playback.token')
-      setUser(null)
+      const { user: next } = await api.me()
+      setUser(next)
+      writeCachedUser(next)
+    } catch (err) {
+      if (isAuthError(err)) {
+        localStorage.removeItem(TOKEN_KEY)
+        writeCachedUser(null)
+        setUser(null)
+      } else if (cached) {
+        // Network / Render wake — keep session from cache
+        setUser(cached)
+      }
     } finally {
       setReady(true)
     }
@@ -43,7 +87,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   async function persist(token: string, next: User) {
-    localStorage.setItem('playback.token', token)
+    localStorage.setItem(TOKEN_KEY, token)
+    writeCachedUser(next)
     setUser(next)
   }
 
@@ -52,10 +97,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       loading,
       ready,
-      setUser,
+      setUser: (next) => {
+        setUser(next)
+        writeCachedUser(next)
+      },
       refresh,
       logout: () => {
-        localStorage.removeItem('playback.token')
+        localStorage.removeItem(TOKEN_KEY)
+        writeCachedUser(null)
         setUser(null)
       },
       login: async (username, password) => {
