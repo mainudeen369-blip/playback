@@ -51,9 +51,16 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
       }
     })
     setSocket(s)
+    const poll = window.setInterval(() => {
+      void api
+        .getRoom(room.code)
+        .then((res) => applyOnlineRoom(res.room))
+        .catch(() => {})
+    }, 2000)
     return () => {
       s.disconnect()
       setSocket(null)
+      window.clearInterval(poll)
     }
   }, [mode, room?.code, user?.id])
 
@@ -273,9 +280,12 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
           {mode === 'online' && phase === 'lobby' && room && (
             <section className="space-y-4 pt-2">
               <div className="rounded-[18px] bg-[#211e37] p-4 text-center text-[#fff7e8]">
-                <p className="text-xs font-bold tracking-[0.14em] text-[#ffd27c] uppercase">{t('roomCode')}</p>
-                <p className="font-display text-4xl font-extrabold tracking-[0.2em]">{room.code}</p>
-                <p className="text-sm text-[#d8cfc0]">{t('waitingPlayers')}</p>
+                <p className="text-xs font-bold tracking-[0.14em] text-[#ffd27c] uppercase">You are in the room</p>
+                <p className="mt-1 text-xs font-bold tracking-[0.14em] text-[#d8cfc0] uppercase">{t('roomCode')}</p>
+                <p className="font-display text-5xl font-extrabold tracking-[0.2em]">{room.code}</p>
+                <p className="mt-2 text-sm text-[#d8cfc0]">
+                  Share this code. Friends: Home → Create/Join → enter code.
+                </p>
                 <button
                   type="button"
                   className="mt-3 min-h-10 rounded-full bg-[#ffa66e] px-4 text-sm font-extrabold text-[#2b2033]"
@@ -289,29 +299,41 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
                   {copied ? 'Copied!' : 'Copy code'}
                 </button>
               </div>
-              <ul className="space-y-2">
-                {room.players.map((p) => (
-                  <li key={p.userId} className="rounded-xl border border-[#d7c4a4] bg-white px-3 py-2 text-sm font-bold">
-                    {p.displayName} {p.userId === room.hostId ? `· ${t('host')}` : ''}
-                  </li>
-                ))}
-                {Array.from({ length: Math.max(0, 4 - room.players.length) }).map((_, i) => (
-                  <li key={`empty-${i}`} className="rounded-xl border border-dashed border-[#d7c4a4] px-3 py-2 text-sm font-semibold text-[#8a7d6c]">
-                    Empty seat
-                  </li>
-                ))}
-              </ul>
+              <div>
+                <p className="mb-2 text-sm font-extrabold">
+                  Players {room.players.length}/4 {room.players.length < 4 ? '· waiting for friends' : '· ready to start'}
+                </p>
+                <ul className="space-y-2">
+                  {room.players.map((p) => (
+                    <li key={p.userId} className="rounded-xl border border-[#d7c4a4] bg-white px-3 py-2 text-sm font-bold">
+                      {p.displayName}
+                      {p.userId === user?.id ? ' (you)' : ''}
+                      {p.userId === room.hostId ? ` · ${t('host')}` : ''}
+                    </li>
+                  ))}
+                  {Array.from({ length: Math.max(0, 4 - room.players.length) }).map((_, i) => (
+                    <li key={`empty-${i}`} className="rounded-xl border border-dashed border-[#d7c4a4] px-3 py-2 text-sm font-semibold text-[#8a7d6c]">
+                      Empty seat — waiting…
+                    </li>
+                  ))}
+                </ul>
+              </div>
               {user?.id === room.hostId ? (
-                <button
-                  type="button"
-                  disabled={room.players.length !== 4}
-                  onClick={() => void startOnline()}
-                  className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white disabled:opacity-50"
-                >
-                  {room.players.length === 4 ? t('startGame') : t('needFour')}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={room.players.length !== 4}
+                    onClick={() => void startOnline()}
+                    className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white disabled:opacity-50"
+                  >
+                    {room.players.length === 4 ? t('startGame') : `Need ${4 - room.players.length} more player(s)`}
+                  </button>
+                  <p className="text-center text-xs font-semibold text-[#594e60]">Only the host can start. Raja Rani needs exactly 4 players.</p>
+                </>
               ) : (
-                <p className="text-center text-sm font-semibold text-[#594e60]">{t('waitingPlayers')}</p>
+                <p className="rounded-xl bg-[#fff3d1] px-3 py-2 text-center text-sm font-semibold text-[#9A5B00]">
+                  Waiting for host to start when all 4 have joined…
+                </p>
               )}
               {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
             </section>

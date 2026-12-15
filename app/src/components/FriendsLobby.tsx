@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { io } from 'socket.io-client'
 import { api, type Room } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import GameShell from '../games/GameShell'
 
 type Props = {
   onExit: () => void
+  /** Called as soon as a room is created or joined — enters Raja Rani lobby */
   onEnterRajaRani: (room: Room) => void
   initialMode?: 'menu' | 'create' | 'join'
   initialCode?: string
@@ -13,175 +13,109 @@ type Props = {
 
 export default function FriendsLobby({ onExit, onEnterRajaRani, initialMode = 'menu', initialCode = '' }: Props) {
   const { user } = useAuth()
-  const [mode, setMode] = useState<'menu' | 'room'>(initialMode === 'menu' ? 'menu' : 'room')
-  const [room, setRoom] = useState<Room | null>(null)
   const [joinCode, setJoinCode] = useState(initialCode)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const [status, setStatus] = useState('')
 
   useEffect(() => {
-    if (initialMode === 'create') void create()
-    if (initialMode === 'join' && initialCode) void join(initialCode)
+    if (initialMode === 'create') void createAndEnter()
+    // join without code stays on form
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useEffect(() => {
-    if (!room?.code) return
-    const s = io(api.base || window.location.origin, { transports: ['websocket', 'polling'] })
-    s.emit('join-room', room.code)
-    s.on('room', (next: Room) => setRoom(next))
-    const poll = window.setInterval(() => {
-      void api.getRoom(room.code).then((res) => setRoom(res.room)).catch(() => {})
-    }, 2500)
-    return () => {
-      s.disconnect()
-      window.clearInterval(poll)
-    }
-  }, [room?.code])
-
-  async function create() {
+  async function createAndEnter() {
     setBusy(true)
     setError('')
+    setStatus('Creating your room…')
     try {
-      const { room: next } = await api.createRoom()
-      setRoom(next)
-      setMode('room')
+      const { room } = await api.createRoom()
+      setStatus(`Room ${room.code} ready — entering…`)
+      onEnterRajaRani(room)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create room')
+      setStatus('')
     } finally {
       setBusy(false)
     }
   }
 
-  async function join(code = joinCode) {
+  async function joinAndEnter(code = joinCode) {
+    const cleaned = code.trim().toUpperCase()
+    if (cleaned.length < 4) {
+      setError('Enter the 4-character room code')
+      return
+    }
     setBusy(true)
     setError('')
+    setStatus('Joining room…')
     try {
-      const { room: next } = await api.joinRoom(code.trim().toUpperCase())
-      setRoom(next)
-      setMode('room')
+      const { room } = await api.joinRoom(cleaned)
+      setStatus(`Joined ${room.code} — entering…`)
+      onEnterRajaRani(room)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not join')
+      setStatus('')
     } finally {
       setBusy(false)
-    }
-  }
-
-  async function copyCode() {
-    if (!room) return
-    try {
-      await navigator.clipboard.writeText(room.code)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1500)
-    } catch {
-      setError('Copy failed — share the code manually')
-    }
-  }
-
-  async function refresh() {
-    if (!room) return
-    try {
-      const { room: next } = await api.getRoom(room.code)
-      setRoom(next)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Refresh failed')
     }
   }
 
   return (
     <GameShell title="Friends" onExit={onExit} points={user?.points}>
       <section className="space-y-4 pt-2">
-        {mode === 'menu' && (
+        <div className="rounded-[22px] border border-[#d7c4a4] bg-[#fff9ef] p-4 shadow-sm">
+          <p className="font-display text-2xl font-extrabold">Play with friends</p>
+          <p className="mt-1 text-sm text-[#594e60]">
+            Create a room → share the code → when 4 players are in, the host starts Raja Rani.
+          </p>
+          <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm font-semibold text-[#594e60]">
+            <li>Create or join</li>
+            <li>Wait until 4 seats are filled</li>
+            <li>Host taps Start game</li>
+          </ol>
+        </div>
+
+        {busy ? (
+          <div className="rounded-[18px] bg-[#211e37] p-5 text-center text-[#fff7e8]">
+            <p className="font-display text-xl font-extrabold">{status || 'Working…'}</p>
+            <p className="mt-2 text-sm text-[#d8cfc0]">You will enter the room lobby automatically.</p>
+          </div>
+        ) : (
           <>
-            <div className="rounded-[22px] border border-[#d7c4a4] bg-[#fff9ef] p-4 shadow-sm">
-              <p className="font-display text-2xl font-extrabold">Round up the gang</p>
-              <p className="mt-1 text-sm text-[#594e60]">
-                Create a room, share the 4-letter code, wait for friends, then play Raja Rani online.
-              </p>
-            </div>
             <button
               type="button"
               disabled={busy}
-              onClick={() => void create()}
-              className="min-h-12 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-[#fff7e9] disabled:opacity-60"
+              onClick={() => void createAndEnter()}
+              className="min-h-12 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-[#fff7e9]"
             >
-              {busy ? 'Creating…' : 'Create room'}
+              Create room & enter
             </button>
-            <div className="flex gap-2">
-              <input
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
-                placeholder="ROOM CODE"
-                className="min-h-12 flex-1 rounded-[14px] border border-[#cbb896] bg-white px-3 text-center font-mono text-lg tracking-[0.2em] uppercase"
-              />
-              <button
-                type="button"
-                disabled={busy || joinCode.length < 4}
-                onClick={() => void join()}
-                className="min-h-12 rounded-[14px] bg-[#006A61] px-4 text-sm font-extrabold text-white disabled:opacity-60"
-              >
-                Join
-              </button>
+
+            <div className="rounded-[18px] border border-[#e5d8c5] bg-white p-3">
+              <p className="mb-2 text-xs font-bold tracking-wide text-[#594e60] uppercase">Have a code?</p>
+              <div className="flex gap-2">
+                <input
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                  placeholder="ABCD"
+                  maxLength={6}
+                  className="min-h-12 flex-1 rounded-[14px] border border-[#cbb896] bg-[#fffaf1] px-3 text-center font-mono text-lg tracking-[0.25em] uppercase"
+                />
+                <button
+                  type="button"
+                  disabled={joinCode.length < 4}
+                  onClick={() => void joinAndEnter()}
+                  className="min-h-12 rounded-[14px] bg-[#006A61] px-4 text-sm font-extrabold text-white disabled:opacity-50"
+                >
+                  Join & enter
+                </button>
+              </div>
             </div>
-            {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
           </>
         )}
 
-        {mode === 'room' && room && (
-          <>
-            <div className="rounded-[20px] bg-[#211e37] p-5 text-center text-[#fff7e8] shadow-lg">
-              <p className="text-xs font-bold tracking-[0.16em] text-[#ffd27c] uppercase">Share this code</p>
-              <p className="mt-1 font-display text-5xl font-extrabold tracking-[0.22em]">{room.code}</p>
-              <div className="mt-3 flex justify-center gap-2">
-                <button type="button" onClick={() => void copyCode()} className="min-h-10 rounded-full bg-[#ffa66e] px-4 text-sm font-extrabold text-[#2b2033]">
-                  {copied ? 'Copied!' : 'Copy code'}
-                </button>
-                <button type="button" onClick={() => void refresh()} className="min-h-10 rounded-full bg-white/10 px-4 text-sm font-extrabold text-white">
-                  Refresh
-                </button>
-              </div>
-              <p className="mt-3 text-sm text-[#d8cfc0]">Friends open Playback → Friends → Join with this code.</p>
-            </div>
-
-            <div>
-              <div className="mb-2 flex items-center justify-between">
-                <h2 className="font-display text-xl font-extrabold">Players ({room.players.length}/4)</h2>
-                <span className="text-xs font-bold text-[#594e60]">{room.players.length < 4 ? 'Waiting…' : 'Ready'}</span>
-              </div>
-              <ul className="space-y-2">
-                {room.players.map((p, i) => (
-                  <li key={p.userId} className="flex items-center justify-between rounded-xl border border-[#d7c4a4] bg-white px-3 py-2.5 text-sm font-bold">
-                    <span>
-                      {i + 1}. {p.displayName}
-                      {p.userId === user?.id ? ' (you)' : ''}
-                    </span>
-                    {p.userId === room.hostId ? (
-                      <span className="rounded-full bg-[#ffddc3] px-2 py-0.5 text-[11px] font-extrabold text-[#85371f]">Host</span>
-                    ) : null}
-                  </li>
-                ))}
-                {Array.from({ length: Math.max(0, 4 - room.players.length) }).map((_, i) => (
-                  <li key={`empty-${i}`} className="rounded-xl border border-dashed border-[#d7c4a4] bg-[#fff9ef]/60 px-3 py-2.5 text-sm font-semibold text-[#8a7d6c]">
-                    Empty seat
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onEnterRajaRani(room)}
-              className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white"
-            >
-              Continue to Raja Rani
-            </button>
-            <p className="text-center text-xs font-semibold text-[#594e60]">
-              Host starts the game inside Raja Rani when all 4 have joined.
-            </p>
-            {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
-          </>
-        )}
+        {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
       </section>
     </GameShell>
   )

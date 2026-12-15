@@ -80,8 +80,10 @@ export default function App() {
     <>
       <div className="pointer-events-none fixed top-3 left-3 z-[100] flex flex-col gap-2 sm:top-5 sm:left-5">
         <div className="pointer-events-auto rounded-full border border-[#14213d22] bg-white/95 px-3 py-1.5 text-xs font-extrabold shadow-lg backdrop-blur-sm">
-          {user.displayName} · {user.points} {t('points')}
-          {user.isGuest ? ' · guest' : ''}
+          {user.displayName}
+          {user.isGuest && user.guestCode ? ` · #${user.guestCode}` : ''}
+          {' · '}
+          {user.points} {t('points')}
         </div>
         <div className="pointer-events-auto flex flex-wrap gap-1">
           <select

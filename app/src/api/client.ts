@@ -16,9 +16,18 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   headers.set('Content-Type', 'application/json')
   const auth = token()
   if (auth) headers.set('Authorization', `Bearer ${auth}`)
-  const res = await fetch(`${API_BASE}${path}`, { ...init, headers })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`)
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...init, headers })
+  } catch {
+    throw new Error(
+      API_BASE
+        ? `Cannot reach API (${API_BASE}). If using Render free tier, wait ~30s for wake-up and retry.`
+        : 'API URL missing. Set VITE_API_URL on Vercel to your Render URL and redeploy.',
+    )
+  }
+  const data = await res.json().catch(() => ({} as { error?: string }))
+  if (!res.ok) throw new Error((data as { error?: string }).error || `Request failed (${res.status})`)
   return data as T
 }
 
@@ -36,6 +45,7 @@ export type User = {
   username?: string | null
   email?: string | null
   displayName: string
+  guestCode?: string | null
   isGuest: boolean
   isAdmin: boolean
   points: number

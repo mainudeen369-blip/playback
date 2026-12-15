@@ -39,13 +39,20 @@ export function requireAdmin(req, res, next) {
   next()
 }
 
-export function createGuest(displayName, lang = 'ta') {
+export function createGuest(displayName, lang = 'en') {
+  const id = nanoid()
+  const shortId = id.slice(0, 6).toUpperCase()
+  const raw = (displayName || '').trim().slice(0, 24)
+  // Always unique guest label (never plain "Guest" / "Player")
+  const isGeneric = !raw || /^guest(-[A-Z0-9]+)?$/i.test(raw) || /^player$/i.test(raw)
+  const display_name = isGeneric ? `Guest-${shortId}` : `${raw}-${shortId}`
   const user = {
-    id: nanoid(),
+    id,
     username: null,
     email: null,
     password_hash: null,
-    display_name: (displayName || 'Guest').trim().slice(0, 32) || 'Guest',
+    display_name,
+    guest_code: shortId,
     is_guest: 1,
     is_admin: 0,
     points: 0,
@@ -89,6 +96,7 @@ export function publicUser(user) {
     username: user.username,
     email: user.email,
     displayName: user.display_name,
+    guestCode: user.guest_code || (user.is_guest ? String(user.id).slice(0, 6).toUpperCase() : null),
     isGuest: !!user.is_guest,
     isAdmin: !!user.is_admin,
     points: user.points,
