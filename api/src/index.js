@@ -34,6 +34,15 @@ app.use(cors({ origin: true, credentials: true }))
 app.use(express.json())
 app.use(authMiddleware)
 
+app.get('/', (_req, res) => {
+  res.json({
+    ok: true,
+    service: 'playback-api',
+    health: '/health',
+    hint: 'Set VITE_API_URL on Vercel to this host, then use the web app.',
+  })
+})
+
 app.get('/health', (_req, res) => res.json({ ok: true }))
 
 app.get('/api/settings/public', (_req, res) => {
