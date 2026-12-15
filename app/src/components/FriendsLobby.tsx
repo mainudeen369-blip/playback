@@ -15,8 +15,8 @@ export default function FriendsLobby({ onExit, onEnterRajaRani, initialMode = 'm
   const { user } = useAuth()
   const [joinCode, setJoinCode] = useState(initialCode)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(initialMode === 'create')
+  const [status, setStatus] = useState(initialMode === 'create' ? 'Creating your room…' : '')
 
   useEffect(() => {
     if (initialMode === 'create') void createAndEnter()
