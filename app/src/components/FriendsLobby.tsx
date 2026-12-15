@@ -15,12 +15,20 @@ export default function FriendsLobby({ onExit, onEnterRajaRani, initialMode = 'm
   const { user } = useAuth()
   const [joinCode, setJoinCode] = useState(initialCode)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(initialMode === 'create')
-  const [status, setStatus] = useState(initialMode === 'create' ? 'Creating your room…' : '')
+  const [busy, setBusy] = useState(
+    initialMode === 'create' || (initialMode === 'join' && initialCode.trim().length >= 4),
+  )
+  const [status, setStatus] = useState(
+    initialMode === 'create'
+      ? 'Creating your room…'
+      : initialMode === 'join' && initialCode.trim().length >= 4
+        ? 'Joining room…'
+        : '',
+  )
 
   useEffect(() => {
     if (initialMode === 'create') void createAndEnter()
-    // join without code stays on form
+    else if (initialMode === 'join' && initialCode.trim().length >= 4) void joinAndEnter(initialCode)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

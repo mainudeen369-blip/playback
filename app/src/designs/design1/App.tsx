@@ -158,9 +158,11 @@ const gameIdByName: Record<string, HomeGameId> = {
 export default function App({
   onPlayGame,
   onOpenFriends,
+  sessionBar,
 }: {
   onPlayGame?: (id: HomeGameId) => void
   onOpenFriends?: (mode?: 'menu' | 'create' | 'join') => void
+  sessionBar?: ReactNode
 }) {
   const [tab, setTab] = useState<Tab>('Home')
   const [filter, setFilter] = useState('All')
@@ -206,6 +208,7 @@ export default function App({
       </div>
       <main ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tab === 'Home' ? <div className="space-y-[13px] px-4 pb-5 pt-1">
+          {sessionBar ? <div className="mb-1">{sessionBar}</div> : null}
           <header className="flex min-h-[53px] items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-1.5">
@@ -257,6 +260,7 @@ export default function App({
             </button>
           </section>
         </div> : <div className="space-y-4 px-4 py-4">
+          {sessionBar ? <div>{sessionBar}</div> : null}
           <header><p className="text-sm font-extrabold tracking-[0.12em] text-[#913a22]">PLAYBACK</p><h1 className="font-display text-4xl font-extrabold tracking-[-0.07em]">{tab}</h1></header>
           {tab === 'Games' && <>
             <div aria-label="Filter games" className="flex flex-wrap gap-2">{['All', ...categories.map(category => category.name)].map(name => <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)} className={`min-h-11 rounded-full border border-ink px-3 text-sm font-extrabold ${filter === name ? 'bg-ink text-cream' : 'bg-[#fff9ee]'}`}>{name}</button>)}</div>

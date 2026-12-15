@@ -26,3 +26,4 @@ app/android/capacitor-cordova-android-plugins/build/
 # Reference export tooling noise
 design-1/node_modules/
 design-1/dist/
+.vercel

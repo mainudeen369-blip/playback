@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthContext'
 import PointsPopup from '../../components/PointsPopup'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { roleHint, roleLabel } from '../../i18n/translations'
+import { copyRoomLink, roomJoinUrl, shareRoomInvite } from '../../lib/roomLink'
 import { dealPlayers, findByRole } from './logic'
 import PaperChit from './PaperChit'
 import type { Phase, Player, Role } from './types'
@@ -29,6 +30,7 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
   const [error, setError] = useState('')
   const [socket, setSocket] = useState<Socket | null>(null)
   const [copied, setCopied] = useState(false)
+  const [shareNote, setShareNote] = useState('')
 
   const turnPlayer = players[turnIndex]
   const sipahi = useMemo(() => findByRole(players, 'Sipahi'), [players])
@@ -283,21 +285,56 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
                 <p className="text-xs font-bold tracking-[0.14em] text-[#ffd27c] uppercase">You are in the room</p>
                 <p className="mt-1 text-xs font-bold tracking-[0.14em] text-[#d8cfc0] uppercase">{t('roomCode')}</p>
                 <p className="font-display text-5xl font-extrabold tracking-[0.2em]">{room.code}</p>
-                <p className="mt-2 text-sm text-[#d8cfc0]">
-                  Share this code. Friends: Home → Create/Join → enter code.
+                <p className="mt-2 break-all rounded-xl bg-white/10 px-2 py-2 text-left text-[11px] font-semibold leading-snug text-[#ffd27c]">
+                  {roomJoinUrl(room.code)}
                 </p>
-                <button
-                  type="button"
-                  className="mt-3 min-h-10 rounded-full bg-[#ffa66e] px-4 text-sm font-extrabold text-[#2b2033]"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(room.code).then(() => {
-                      setCopied(true)
-                      window.setTimeout(() => setCopied(false), 1500)
-                    })
-                  }}
-                >
-                  {copied ? 'Copied!' : 'Copy code'}
-                </button>
+                <p className="mt-2 text-sm text-[#d8cfc0]">Share the link — friends open it and join automatically.</p>
+                <div className="mt-3 flex flex-wrap justify-center gap-2">
+                  <button
+                    type="button"
+                    className="min-h-10 rounded-full bg-[#ffa66e] px-4 text-sm font-extrabold text-[#2b2033]"
+                    onClick={() => {
+                      void shareRoomInvite(room.code)
+                        .then((how) => {
+                          setShareNote(how === 'shared' ? 'Share sheet opened' : 'Join link copied')
+                          window.setTimeout(() => setShareNote(''), 2000)
+                        })
+                        .catch(() => {
+                          void copyRoomLink(room.code).then(() => {
+                            setShareNote('Join link copied')
+                            window.setTimeout(() => setShareNote(''), 2000)
+                          })
+                        })
+                    }}
+                  >
+                    Share link
+                  </button>
+                  <button
+                    type="button"
+                    className="min-h-10 rounded-full bg-white/15 px-4 text-sm font-extrabold text-white"
+                    onClick={() => {
+                      void copyRoomLink(room.code).then(() => {
+                        setShareNote('Join link copied')
+                        window.setTimeout(() => setShareNote(''), 2000)
+                      })
+                    }}
+                  >
+                    Copy link
+                  </button>
+                  <button
+                    type="button"
+                    className="min-h-10 rounded-full bg-white/15 px-4 text-sm font-extrabold text-white"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(room.code).then(() => {
+                        setCopied(true)
+                        window.setTimeout(() => setCopied(false), 1500)
+                      })
+                    }}
+                  >
+                    {copied ? 'Code copied!' : 'Copy code'}
+                  </button>
+                </div>
+                {shareNote ? <p className="mt-2 text-xs font-bold text-[#ffd27c]">{shareNote}</p> : null}
               </div>
               <div>
                 <p className="mb-2 text-sm font-extrabold">

@@ -1,15 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import AdminPage from './admin/AdminPage'
 import { useAuth } from './auth/AuthContext'
 import AuthGate from './components/AuthGate'
 import FriendsLobby from './components/FriendsLobby'
 import LanguageGate from './components/LanguageGate'
+import SessionBar from './components/SessionBar'
 import Home, { type HomeGameId } from './designs/design1/App'
 import BookCricketGame from './games/bookCricket/BookCricketGame'
 import DotsBoxesGame from './games/dotsBoxes/DotsBoxesGame'
 import FingerCricketGame from './games/fingerCricket/FingerCricketGame'
 import RajaRaniGame from './games/rajaRani/RajaRaniGame'
 import { useLanguage } from './i18n/LanguageContext'
+import { clearJoinCodeFromUrl, readJoinCodeFromUrl } from './lib/roomLink'
 import type { Room } from './api/client'
 
 type Screen =
@@ -22,11 +24,22 @@ type Screen =
   | 'admin'
 
 export default function App() {
-  const { picked, t, setLang, lang, options } = useLanguage()
-  const { user, ready, logout } = useAuth()
+  const { picked } = useLanguage()
+  const { user, ready } = useAuth()
   const [screen, setScreen] = useState<Screen>('home')
   const [friendsMode, setFriendsMode] = useState<'menu' | 'create' | 'join'>('menu')
+  const [joinCode, setJoinCode] = useState('')
   const [rajaRoom, setRajaRoom] = useState<Room | null>(null)
+
+  useEffect(() => {
+    if (!user) return
+    const code = readJoinCodeFromUrl()
+    if (!code) return
+    clearJoinCodeFromUrl()
+    setJoinCode(code)
+    setFriendsMode('join')
+    setScreen('friends')
+  }, [user])
 
   if (!picked) return <LanguageGate />
   if (!ready) {
@@ -56,7 +69,12 @@ export default function App() {
     return (
       <FriendsLobby
         initialMode={friendsMode}
-        onExit={() => setScreen('home')}
+        initialCode={joinCode}
+        onExit={() => {
+          setJoinCode('')
+          setFriendsMode('menu')
+          setScreen('home')
+        }}
         onEnterRajaRani={(room) => {
           setRajaRoom(room)
           setScreen('raja-rani')
@@ -73,42 +91,15 @@ export default function App() {
 
   function openFriends(mode: 'menu' | 'create' | 'join' = 'menu') {
     setFriendsMode(mode)
+    if (mode !== 'join') setJoinCode('')
     setScreen('friends')
   }
 
   return (
-    <>
-      <div className="pointer-events-none fixed top-3 left-3 z-[100] flex flex-col gap-2 sm:top-5 sm:left-5">
-        <div className="pointer-events-auto rounded-full border border-[#14213d22] bg-white/95 px-3 py-1.5 text-xs font-extrabold shadow-lg backdrop-blur-sm">
-          {user.displayName}
-          {user.isGuest && user.guestCode ? ` · #${user.guestCode}` : ''}
-          {' · '}
-          {user.points} {t('points')}
-        </div>
-        <div className="pointer-events-auto flex flex-wrap gap-1">
-          <select
-            value={lang}
-            onChange={(e) => setLang(e.target.value as typeof lang)}
-            className="rounded-full border border-[#14213d22] bg-white/95 px-2 py-1 text-xs font-bold"
-            aria-label="Language"
-          >
-            {options.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          {user.isAdmin ? (
-            <button type="button" onClick={() => setScreen('admin')} className="rounded-full bg-[#211e37] px-3 py-1 text-xs font-bold text-white">
-              {t('admin')}
-            </button>
-          ) : null}
-          <button type="button" onClick={logout} className="rounded-full border border-[#14213d22] bg-white px-3 py-1 text-xs font-bold">
-            {t('logout')}
-          </button>
-        </div>
-      </div>
-      <Home onPlayGame={playGame} onOpenFriends={openFriends} />
-    </>
+    <Home
+      onPlayGame={playGame}
+      onOpenFriends={openFriends}
+      sessionBar={<SessionBar onAdmin={() => setScreen('admin')} />}
+    />
   )
 }
