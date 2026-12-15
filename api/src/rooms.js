@@ -29,18 +29,51 @@ function roomCode() {
   return code
 }
 
-export function createRoom(hostId) {
+function clampRounds(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return 1
+  return Math.min(10, Math.max(1, Math.round(n)))
+}
+
+export function createRoom(hostId, options = {}) {
   const code = roomCode()
+  const roundsTotal = clampRounds(options.rounds ?? 1)
   saveRoomRow({
     code,
     host_id: hostId,
     game: 'raja-rani',
     status: 'lobby',
-    payload: { turnIndex: 0, accusation: null, caught: null },
+    payload: {
+      turnIndex: 0,
+      accusation: null,
+      caught: null,
+      roundsTotal,
+      round: 1,
+      roundResults: [],
+    },
     created_at: new Date().toISOString(),
   })
   saveRoomPlayer({ room_code: code, user_id: hostId, seat: 0, role: null, opened: 0, points_earned: 0 })
   return getRoom(code)
+}
+
+export function updateRoomSettings(code, userId, settings = {}) {
+  const room = getRoom(code)
+  if (!room) return { error: 'Room not found' }
+  if (room.hostId !== userId) return { error: 'Only host can change settings' }
+  if (room.status !== 'lobby') return { error: 'Can only change settings in lobby' }
+  const row = getRoomRow(room.code)
+  const roundsTotal = settings.rounds != null ? clampRounds(settings.rounds) : clampRounds(row.payload?.roundsTotal ?? 1)
+  saveRoomRow({
+    ...row,
+    payload: {
+      ...(row.payload || {}),
+      roundsTotal,
+      round: 1,
+      roundResults: [],
+    },
+  })
+  return { room: getRoom(room.code) }
 }
 
 export function joinRoom(code, userId) {
@@ -87,18 +120,41 @@ export function getRoom(code) {
   }
 }
 
-export function startRoom(code, userId) {
+export function startRoom(code, userId, options = {}) {
   const room = getRoom(code)
   if (!room) return { error: 'Room not found' }
   if (room.hostId !== userId) return { error: 'Only host can start' }
   if (room.players.length !== 4) return { error: 'Need exactly 4 players' }
-  const roles = shuffle(ROLES)
-  getRoomPlayers(room.code).forEach((p, i) => {
-    saveRoomPlayer({ ...p, role: roles[i], opened: 0, points_earned: 0 })
-  })
   const row = getRoomRow(room.code)
-  saveRoomRow({ ...row, status: 'dealing', payload: { turnIndex: 0, accusation: null, caught: null } })
+  const roundsTotal =
+    options.rounds != null ? clampRounds(options.rounds) : clampRounds(row.payload?.roundsTotal ?? 1)
+  dealRound(room.code, {
+    roundsTotal,
+    round: 1,
+    roundResults: [],
+  })
   return { room: getRoom(room.code) }
+}
+
+function dealRound(code, basePayload) {
+  const roles = shuffle(ROLES)
+  getRoomPlayers(code).forEach((p, i) => {
+    saveRoomPlayer({ ...p, role: roles[i], opened: 0 })
+  })
+  const row = getRoomRow(code)
+  saveRoomRow({
+    ...row,
+    status: 'dealing',
+    payload: {
+      ...(row.payload || {}),
+      ...basePayload,
+      turnIndex: 0,
+      accusation: null,
+      caught: null,
+      lastUnfoldPoints: null,
+      resultPoints: null,
+    },
+  })
 }
 
 export function openChit(code, userId) {
@@ -172,10 +228,60 @@ export function accuse(code, userId, targetUserId) {
   }
 
   const row = getRoomRow(room.code)
+  const roundsTotal = clampRounds(row.payload?.roundsTotal ?? 1)
+  const round = Number(row.payload?.round || 1)
+  const roundResults = [...(row.payload?.roundResults || []), { round, caught, sipahiId: sipahi.userId, chorId: chor.userId, awarded }]
+
+  if (round < roundsTotal) {
+    saveRoomRow({
+      ...row,
+      status: 'result',
+      payload: {
+        ...row.payload,
+        accusation: targetUserId,
+        caught,
+        resultPoints: awarded,
+        roundsTotal,
+        round,
+        roundResults,
+        betweenRounds: true,
+      },
+    })
+    return { room: getRoom(room.code), caught, awarded, nextRound: round + 1, roundsTotal }
+  }
+
   saveRoomRow({
     ...row,
     status: 'result',
-    payload: { ...row.payload, accusation: targetUserId, caught, resultPoints: awarded },
+    payload: {
+      ...row.payload,
+      accusation: targetUserId,
+      caught,
+      resultPoints: awarded,
+      roundsTotal,
+      round,
+      roundResults,
+      betweenRounds: false,
+      matchComplete: true,
+    },
   })
-  return { room: getRoom(room.code), caught, awarded }
+  return { room: getRoom(room.code), caught, awarded, nextRound: null, roundsTotal }
+}
+
+export function nextRound(code, userId) {
+  const room = getRoom(code)
+  if (!room) return { error: 'Room not found' }
+  if (room.hostId !== userId) return { error: 'Only host can continue' }
+  if (room.status !== 'result') return { error: 'Round not finished' }
+  if (!room.payload?.betweenRounds) return { error: 'No more rounds' }
+  const roundsTotal = clampRounds(room.payload.roundsTotal ?? 1)
+  const round = Number(room.payload.round || 1) + 1
+  dealRound(room.code, {
+    roundsTotal,
+    round,
+    roundResults: room.payload.roundResults || [],
+    betweenRounds: false,
+    matchComplete: false,
+  })
+  return { room: getRoom(room.code) }
 }

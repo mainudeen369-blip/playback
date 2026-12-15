@@ -31,13 +31,18 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
   const [socket, setSocket] = useState<Socket | null>(null)
   const [copied, setCopied] = useState(false)
   const [shareNote, setShareNote] = useState('')
+  const [roundsTotal, setRoundsTotal] = useState(1)
+  const [localRound, setLocalRound] = useState(1)
 
   const turnPlayer = players[turnIndex]
   const sipahi = useMemo(() => findByRole(players, 'Sipahi'), [players])
   const chor = useMemo(() => findByRole(players, 'Chor'), [players])
 
   useEffect(() => {
-    if (initialRoom) applyOnlineRoom(initialRoom)
+    if (initialRoom) {
+      applyOnlineRoom(initialRoom)
+      setRoundsTotal(initialRoom.payload.roundsTotal ?? 1)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -68,6 +73,7 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
 
   function applyOnlineRoom(next: Room) {
     setRoom(next)
+    if (next.payload.roundsTotal) setRoundsTotal(next.payload.roundsTotal)
     setPhase(
       next.status === 'lobby'
         ? 'lobby'
@@ -135,6 +141,24 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
     setPhase('result')
   }
 
+  function continueLocalRound() {
+    if (localRound >= roundsTotal) {
+      setMode('menu')
+      setPhase('lobby')
+      setPlayers([])
+      setLocalRound(1)
+      return
+    }
+    setLocalRound((r) => r + 1)
+    const dealt = dealPlayers(names)
+    setPlayers(dealt)
+    setTurnIndex(0)
+    setAccusation(null)
+    setCaught(null)
+    setCoverOn(false)
+    setPhase('dealing')
+  }
+
   async function createOnline() {
     setError('')
     try {
@@ -157,12 +181,35 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
     }
   }
 
+  async function saveRounds(nextRounds: number) {
+    setRoundsTotal(nextRounds)
+    if (!room || user?.id !== room.hostId) return
+    try {
+      const { room: next } = await api.updateRoomSettings(room.code, nextRounds)
+      applyOnlineRoom(next)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed')
+    }
+  }
+
   async function startOnline() {
     if (!room) return
     setError('')
     try {
-      const { room: next } = await api.startRoom(room.code)
+      const { room: next } = await api.startRoom(room.code, roundsTotal)
       applyOnlineRoom(next)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed')
+    }
+  }
+
+  async function continueOnlineRound() {
+    if (!room) return
+    setError('')
+    try {
+      const { room: next } = await api.nextRound(room.code)
+      applyOnlineRoom(next)
+      setPopupPoints(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed')
     }
@@ -273,7 +320,30 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
                   />
                 </label>
               ))}
-              <button type="button" onClick={startLocalDeal} className="min-h-12 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-[#fff7e9]">
+              <label className="block rounded-[16px] border border-[#e5d8c5] bg-white p-3">
+                <span className="mb-1 flex justify-between text-sm font-extrabold">
+                  Rounds <span className="text-[#c2410c]">{roundsTotal}</span>
+                </span>
+                <input
+                  type="range"
+                  min={1}
+                  max={10}
+                  value={roundsTotal}
+                  onChange={(e) => {
+                    setRoundsTotal(Number(e.target.value))
+                    setLocalRound(1)
+                  }}
+                  className="w-full"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setLocalRound(1)
+                  startLocalDeal()
+                }}
+                className="min-h-12 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-[#fff7e9]"
+              >
                 {t('startGame')}
               </button>
             </section>
@@ -354,6 +424,27 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
                     </li>
                   ))}
                 </ul>
+              </div>
+              <div className="rounded-[16px] border border-[#e5d8c5] bg-white p-3">
+                <p className="mb-1 flex justify-between text-sm font-extrabold">
+                  Rounds to play
+                  <span className="text-[#c2410c]">{room.payload.roundsTotal ?? roundsTotal}</span>
+                </p>
+                {user?.id === room.hostId ? (
+                  <>
+                    <input
+                      type="range"
+                      min={1}
+                      max={10}
+                      value={room.payload.roundsTotal ?? roundsTotal}
+                      onChange={(e) => void saveRounds(Number(e.target.value))}
+                      className="w-full"
+                    />
+                    <p className="text-xs text-[#594e60]">Host sets how many Raja Rani rounds before the match ends.</p>
+                  </>
+                ) : (
+                  <p className="text-xs text-[#594e60]">Host chose {room.payload.roundsTotal ?? 1} round(s).</p>
+                )}
               </div>
               {user?.id === room.hostId ? (
                 <>
@@ -463,6 +554,10 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
 
           {phase === 'result' && (
             <section className="space-y-4 pt-2">
+              <p className="text-center text-sm font-extrabold text-[#913a22]">
+                Round {mode === 'online' ? room?.payload.round ?? 1 : localRound} /{' '}
+                {mode === 'online' ? room?.payload.roundsTotal ?? 1 : roundsTotal}
+              </p>
               <div className={`rounded-[22px] p-4 text-center ${caught ? 'border border-[#86d5b0] bg-[#e7f8ef]' : 'border border-[#f2b4ad] bg-[#ffe8e5]'}`}>
                 <p className="text-xs font-extrabold tracking-[0.14em] uppercase">{caught ? t('caught') : t('escaped')}</p>
                 <h2 className="font-display text-3xl font-extrabold tracking-tight">
@@ -480,19 +575,44 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
                   )
                 })}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('menu')
-                  setPhase('lobby')
-                  setRoom(null)
-                  setPlayers([])
-                  socket?.disconnect()
-                }}
-                className="min-h-12 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-[#fff7e9]"
-              >
-                {t('playAgain')}
-              </button>
+              {mode === 'online' && room?.payload.betweenRounds && user?.id === room.hostId ? (
+                <button
+                  type="button"
+                  onClick={() => void continueOnlineRound()}
+                  className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white"
+                >
+                  Start round {(room.payload.round ?? 1) + 1}
+                </button>
+              ) : null}
+              {mode === 'online' && room?.payload.betweenRounds && user?.id !== room.hostId ? (
+                <p className="text-center text-sm font-semibold text-[#594e60]">Waiting for host to start the next round…</p>
+              ) : null}
+              {mode === 'local' && localRound < roundsTotal ? (
+                <button
+                  type="button"
+                  onClick={continueLocalRound}
+                  className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white"
+                >
+                  Start round {localRound + 1}
+                </button>
+              ) : null}
+              {(mode === 'local' ? localRound >= roundsTotal : room?.payload.matchComplete || !room?.payload.betweenRounds) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('menu')
+                    setPhase('lobby')
+                    setRoom(null)
+                    setPlayers([])
+                    setLocalRound(1)
+                    socket?.disconnect()
+                  }}
+                  className="min-h-12 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-[#fff7e9]"
+                >
+                  {t('playAgain')}
+                </button>
+              )}
+              {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
             </section>
           )}
         </main>

@@ -63,6 +63,11 @@ export type Room = {
     caught?: boolean | null
     lastUnfoldPoints?: number
     resultPoints?: number
+    roundsTotal?: number
+    round?: number
+    betweenRounds?: boolean
+    matchComplete?: boolean
+    roundResults?: Array<{ round: number; caught: boolean; awarded: number }>
   }
   players: Array<{
     userId: string
@@ -97,12 +102,26 @@ export const api = {
   me: () => request<{ user: User }>('/api/me'),
   patchMe: (body: Record<string, string>) =>
     request<{ user: User }>('/api/me', { method: 'PATCH', body: JSON.stringify(body) }),
-  createRoom: () => request<{ room: Room }>('/api/rooms', { method: 'POST' }),
+  createRoom: (rounds = 1) =>
+    request<{ room: Room }>('/api/rooms', {
+      method: 'POST',
+      body: JSON.stringify({ rounds }),
+    }),
+  updateRoomSettings: (code: string, rounds: number) =>
+    request<{ room: Room }>(`/api/rooms/${code}/settings`, {
+      method: 'PATCH',
+      body: JSON.stringify({ rounds }),
+    }),
   joinRoom: (code: string) =>
     request<{ room: Room }>(`/api/rooms/${code}/join`, { method: 'POST' }),
   getRoom: (code: string) => request<{ room: Room }>(`/api/rooms/${code}`),
-  startRoom: (code: string) =>
-    request<{ room: Room }>(`/api/rooms/${code}/start`, { method: 'POST' }),
+  startRoom: (code: string, rounds?: number) =>
+    request<{ room: Room }>(`/api/rooms/${code}/start`, {
+      method: 'POST',
+      body: JSON.stringify(rounds != null ? { rounds } : {}),
+    }),
+  nextRound: (code: string) =>
+    request<{ room: Room }>(`/api/rooms/${code}/next-round`, { method: 'POST' }),
   openChit: (code: string) =>
     request<{ room: Room; points: number; role: string }>(`/api/rooms/${code}/open`, {
       method: 'POST',

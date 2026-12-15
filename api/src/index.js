@@ -18,9 +18,11 @@ import {
   createRoom,
   getRoom,
   joinRoom,
+  nextRound,
   openChit,
   passTurn,
   startRoom,
+  updateRoomSettings,
 } from './rooms.js'
 import './seed.js'
 
@@ -102,9 +104,16 @@ app.patch('/api/me', requireUser, (req, res) => {
 })
 
 app.post('/api/rooms', requireUser, (req, res) => {
-  const room = createRoom(req.user.id)
+  const room = createRoom(req.user.id, { rounds: req.body?.rounds })
   io.to(`room:${room.code}`).emit('room', room)
   res.json({ room })
+})
+
+app.patch('/api/rooms/:code/settings', requireUser, (req, res) => {
+  const result = updateRoomSettings(req.params.code, req.user.id, { rounds: req.body?.rounds })
+  if (result.error) return res.status(400).json(result)
+  io.to(`room:${result.room.code}`).emit('room', result.room)
+  res.json(result)
 })
 
 app.post('/api/rooms/:code/join', requireUser, (req, res) => {
@@ -121,7 +130,7 @@ app.get('/api/rooms/:code', requireUser, (req, res) => {
 })
 
 app.post('/api/rooms/:code/start', requireUser, (req, res) => {
-  const result = startRoom(req.params.code, req.user.id)
+  const result = startRoom(req.params.code, req.user.id, { rounds: req.body?.rounds })
   if (result.error) return res.status(400).json(result)
   io.to(`room:${result.room.code}`).emit('room', result.room)
   res.json(result)
@@ -159,6 +168,13 @@ app.post('/api/rooms/:code/accuse', requireUser, (req, res) => {
     points: result.awarded,
     reason: result.caught ? 'sipahi_win' : 'chor_escape',
   })
+  res.json(result)
+})
+
+app.post('/api/rooms/:code/next-round', requireUser, (req, res) => {
+  const result = nextRound(req.params.code, req.user.id)
+  if (result.error) return res.status(400).json(result)
+  io.to(`room:${result.room.code}`).emit('room', result.room)
   res.json(result)
 })
 
