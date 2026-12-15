@@ -33,7 +33,7 @@ const categories = [
 ]
 
 const games = [
-  { name: 'Raja Rani', icon: 'crown', tone: 'bg-[#FFE8E5]', play: 'bg-[#C2410C]', category: 'Guessing Games', players: '4–6 Players', rules: 'Write Raja, Rani, Chor, and Sipahi on four slips. Shuffle and draw one each. The Sipahi must guess who drew Chor before everyone reveals their role.' },
+  { name: 'Raja Rani', icon: 'crown', tone: 'bg-[#FFE8E5]', play: 'bg-[#C2410C]', category: 'Guessing Games', players: '4–6 Players', rules: 'Write Raja, Rani, Thief, and Police on four slips. Shuffle and draw one each. Only the Police may guess who is the Thief before everyone reveals.' },
   { name: 'Finger Cricket', icon: 'cricket', tone: 'bg-[#E0F7F4]', play: 'bg-[#006A61]', category: 'Hand Games', players: '2 Players', rules: 'The batter and bowler show one to six fingers at the same time. Different numbers add the batter’s number to the score. Matching numbers mean out. Swap roles and chase the score.' },
   { name: 'Book Cricket', icon: 'book', tone: 'bg-[#FFF3D1]', play: 'bg-[#9A5B00]', category: 'Paper Games', players: '2–4 Players', rules: 'Take turns opening a book to a random even-numbered page. The last digit counts as runs, except a zero means out. Swap turns and see who can score more.' },
   { name: 'Dots & Boxes', icon: 'dots', tone: 'bg-[#FFEDE5]', play: 'bg-[#C2410C]', category: 'Board Games', players: '2–4 Players', rules: 'Take turns connecting two neighboring dots. Finish the fourth side of a box to claim it and take another turn. The player with the most boxes wins.' },

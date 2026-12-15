@@ -16,7 +16,7 @@ export const ROLE_META: Record<
   Raja: {
     label: 'Raja',
     hindi: 'राजा',
-    hint: 'The king. Watch quietly — Sipahi must catch Chor.',
+    hint: 'The king. Watch quietly — only Police must catch the Thief.',
     ink: '#7a4a12',
     paper: '#fff3d1',
     seal: '#ffb703',
@@ -30,7 +30,7 @@ export const ROLE_META: Record<
     seal: '#ff6b5b',
   },
   Chor: {
-    label: 'Chor',
+    label: 'Thief',
     hindi: 'चोर',
     hint: 'The thief. Bluff hard — don’t get pointed out.',
     ink: '#1f2937',
@@ -38,9 +38,9 @@ export const ROLE_META: Record<
     seal: '#374151',
   },
   Sipahi: {
-    label: 'Sipahi',
-    hindi: 'सिपाही',
-    hint: 'The police. Accuse who you think is Chor.',
+    label: 'Police',
+    hindi: 'पुलिस',
+    hint: 'The police. Only you can accuse who you think is the Thief.',
     ink: '#0f4c46',
     paper: '#d8f5f0',
     seal: '#14b8a6',

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { play } from '../lib/sound'
 
 const LINES = [
-  'Who is the Chor tonight?',
+  'Who is the Thief tonight?',
   'Can you bowl a golden duck?',
   'One page… six possible runs.',
   'Close the box. Steal another turn.',

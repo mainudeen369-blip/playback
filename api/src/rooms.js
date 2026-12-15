@@ -206,8 +206,8 @@ export function accuse(code, userId, targetUserId) {
   if (room.status !== 'accuse') return { error: 'Not accusation phase' }
   const sipahi = room.players.find((p) => p.role === 'Sipahi')
   const chor = room.players.find((p) => p.role === 'Chor')
-  if (!sipahi || sipahi.userId !== userId) return { error: 'Only Sipahi can accuse' }
-  if (!chor) return { error: 'Missing Chor' }
+  if (!sipahi || sipahi.userId !== userId) return { error: 'Only Police can accuse the Thief' }
+  if (!chor) return { error: 'Missing Thief' }
 
   const caught = targetUserId === chor.userId
   let awarded = 0

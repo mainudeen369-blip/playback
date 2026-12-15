@@ -535,7 +535,16 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
                 <h2 className="font-display text-2xl font-extrabold tracking-tight">
                   {mode === 'local' ? sipahi?.name : room?.players.find((p) => p.role === 'Sipahi')?.displayName} · {roleLabel(lang, 'Sipahi')}
                 </h2>
+                <p className="mt-1 text-sm font-semibold text-[#0f766e]">{t('onlyPoliceAccuse')}</p>
+                {mode === 'local' ? (
+                  <p className="mt-1 text-xs font-bold text-[#594e60]">Pass the phone to Police only.</p>
+                ) : null}
               </div>
+              {mode === 'online' && room?.players.find((x) => x.role === 'Sipahi')?.userId !== user?.id ? (
+                <p className="rounded-xl bg-[#fff3d1] px-3 py-2 text-center text-sm font-semibold text-[#9A5B00]">
+                  {t('onlyPoliceAccuse')} — waiting…
+                </p>
+              ) : null}
               <div className="grid grid-cols-2 gap-3">
                 {(mode === 'local' ? players : room?.players || [])
                   .filter((p) => (mode === 'local' ? (p as Player).role !== 'Sipahi' : (p as Room['players'][number]).role !== 'Sipahi'))
