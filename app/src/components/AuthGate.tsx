@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useLanguage } from '../i18n/LanguageContext'
+import { play, unlockAudio } from '../lib/sound'
 
 function randomGuestSuggestion() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -105,7 +106,11 @@ export default function AuthGate() {
             <button
               type="button"
               disabled={loading || apiOk === false || !guestName.trim()}
-              onClick={() => run(() => guest(guestName.trim(), lang))}
+              onClick={() => {
+                unlockAudio()
+                play('join')
+                void run(() => guest(guestName.trim(), lang))
+              }}
               className="min-h-12 w-full rounded-xl bg-[#c2410c] text-sm font-extrabold text-white disabled:opacity-50"
             >
               {loading ? 'Signing in…' : t('guest')}

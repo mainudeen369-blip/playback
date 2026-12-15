@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type Room } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import GameShell from '../games/GameShell'
+import { play, unlockAudio } from '../lib/sound'
 
 type Props = {
   onExit: () => void
@@ -38,6 +39,7 @@ export default function FriendsLobby({ onExit, onEnterRajaRani, initialMode = 'm
     setStatus('Creating your room…')
     try {
       const { room } = await api.createRoom()
+      play('join')
       setStatus(`Room ${room.code} ready — entering…`)
       onEnterRajaRani(room)
     } catch (err) {
@@ -59,6 +61,8 @@ export default function FriendsLobby({ onExit, onEnterRajaRani, initialMode = 'm
     setStatus('Joining room…')
     try {
       const { room } = await api.joinRoom(cleaned)
+      unlockAudio()
+      play('join')
       setStatus(`Joined ${room.code} — entering…`)
       onEnterRajaRani(room)
     } catch (err) {

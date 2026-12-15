@@ -194,3 +194,70 @@
 .points-pop > div {
   animation: points-pop 1.5s ease forwards;
 }
+
+@keyframes burst-fly {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.4); }
+}
+
+.burst-bit {
+  animation: burst-fly 0.85s ease-out forwards;
+}
+
+@keyframes curiosity-flash {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+
+.curiosity-flash {
+  animation: curiosity-flash 0.35s ease;
+}
+
+@keyframes play-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(194, 65, 12, 0.35); }
+  50% { transform: scale(1.06); box-shadow: 0 0 0 8px rgba(194, 65, 12, 0); }
+}
+
+.play-pulse {
+  animation: play-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes hero-shimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
+
+.hero-cta-glow {
+  background-size: 200% 200%;
+  animation: hero-shimmer 3s ease infinite;
+}
+
+@keyframes screen-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+.screen-shake {
+  animation: screen-shake 0.35s ease;
+}
+
+@keyframes hand-pop {
+  0% { transform: scale(0.7); opacity: 0.4; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.hand-pop {
+  animation: hand-pop 0.35s ease-out;
+}
+
+@keyframes card-invite {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.card-invite:hover {
+  animation: card-invite 0.6s ease;
+}

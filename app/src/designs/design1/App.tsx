@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import CuriosityBanner from '../../components/CuriosityBanner'
+import { play, unlockAudio } from '../../lib/sound'
 
 const glyphs: Record<string, ReactNode> = {
   home: <><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/></>,
@@ -96,8 +98,12 @@ function GameCard({ game, onClick }: { game: Game; onClick: () => void }) {
   return (
     <button
       type="button"
-      onClick={onClick}
-      className="group flex h-full min-w-0 flex-col gap-2 rounded-[18px] border border-[#E5D8C5] bg-white p-3 text-left shadow-sm transition-transform hover:-translate-y-0.5 hover:shadow-md"
+      onClick={() => {
+        unlockAudio()
+        play('tap')
+        onClick()
+      }}
+      className="card-invite group flex h-full min-w-0 flex-col gap-2 rounded-[18px] border border-[#E5D8C5] bg-white p-3 text-left shadow-sm transition-transform hover:-translate-y-0.5 hover:shadow-md"
     >
       <div className={`aspect-square w-full overflow-hidden rounded-[14px] ${game.tone}`}>
         <GameArt kind={game.icon} />
@@ -107,7 +113,7 @@ function GameCard({ game, onClick }: { game: Game; onClick: () => void }) {
           <span className="block text-[15px] font-extrabold tracking-tight">{game.name}</span>
           <span className="block text-xs font-semibold text-[#4A5568]">{game.players}</span>
         </span>
-        <span className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full text-white shadow-sm ${game.play}`}>
+        <span className={`play-pulse inline-flex size-8 shrink-0 items-center justify-center rounded-full text-white shadow-sm ${game.play}`}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M8 5v14l11-7z" />
           </svg>
@@ -206,6 +212,7 @@ export default function App({
       <main ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tab === 'Home' ? <div className="space-y-[13px] px-4 pb-5 pt-1">
           {sessionBar ? <div className="mb-1">{sessionBar}</div> : null}
+          <CuriosityBanner />
           <header className="flex min-h-[53px] items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-1.5">
@@ -225,7 +232,7 @@ export default function App({
             <div className="relative flex flex-col items-start justify-center">
               <span className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#37334b] px-2 py-1 text-xs leading-none font-extrabold tracking-[0.09em] text-[#ffdc8c]"><Icon name="star" size={11}/>THE 90s ARE BACK</span>
               <h1 id="hero-title" className="font-display text-[28px] leading-[1.02] font-extrabold tracking-[-0.065em] drop-shadow-[0_2px_3px_#171b34]">Your childhood.<br/>Your games.<br/><span className="text-[#ffd27c]">Your friends.</span></h1>
-              <button type="button" onClick={() => { multiplayer.current?.scrollIntoView({block: 'nearest'}); multiplayer.current?.focus({preventScroll: true}) }} className="mt-3.5 flex min-h-11 items-center gap-2 rounded-[11px] bg-[#ffa66e] px-2.5 text-sm font-extrabold tracking-[-0.045em] text-[#2b2033] shadow-[0_2px_0_#8a422e] transition-colors hover:bg-[#ffbb8e]">Play with Friends <Icon name="right" size={16}/></button>
+              <button type="button" onClick={() => { unlockAudio(); play('join'); multiplayer.current?.scrollIntoView({block: 'nearest'}); multiplayer.current?.focus({preventScroll: true}) }} className="hero-cta-glow mt-3.5 flex min-h-11 items-center gap-2 rounded-[11px] bg-[linear-gradient(90deg,#ffa66e,#ffd27c,#ffa66e)] px-2.5 text-sm font-extrabold tracking-[-0.045em] text-[#2b2033] shadow-[0_2px_0_#8a422e] transition-colors">Play with Friends <Icon name="right" size={16}/></button>
             </div>
           </section>
 

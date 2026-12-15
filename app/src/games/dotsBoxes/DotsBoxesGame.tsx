@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
 
 type Props = { onExit: () => void }
@@ -31,6 +32,8 @@ export default function DotsBoxesGame({ onExit }: Props) {
   }, [done, scores, names])
 
   function reset() {
+    unlockAudio()
+    play('deal')
     setEdges({})
     setBoxes({})
     setScores([0, 0])
@@ -40,6 +43,8 @@ export default function DotsBoxesGame({ onExit }: Props) {
 
   function claim(key: EdgeKey) {
     if (!started || done || edges[key] != null) return
+    unlockAudio()
+    play('box')
     const nextEdges = { ...edges, [key]: turn }
     const newly: string[] = []
 
@@ -64,7 +69,9 @@ export default function DotsBoxesGame({ onExit }: Props) {
     setEdges(nextEdges)
     setBoxes(nextBoxes)
     setScores(nextScores)
+    if (newly.length > 0) play('score')
     if (newly.length === 0) setTurn(1 - turn)
+    else if (Object.keys(nextBoxes).length === totalBoxes) play('win')
   }
 
   const colors = ['#006A61', '#c2410c']

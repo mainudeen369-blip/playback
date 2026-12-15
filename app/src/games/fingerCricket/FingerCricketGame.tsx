@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import BurstFX from '../../components/BurstFX'
+import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
 import HandFingers from './HandFingers'
 
@@ -24,6 +26,8 @@ export default function FingerCricketGame({ onExit }: Props) {
   const [bowlPick, setBowlPick] = useState<number | null>(null)
   const [lastMsg, setLastMsg] = useState('')
   const [winner, setWinner] = useState<string | null>(null)
+  const [burst, setBurst] = useState<{ key: number; kind: 'win' | 'score' | 'out' } | null>(null)
+  const [shake, setShake] = useState(false)
 
   const bowler = 1 - batter
   const maxBalls = oversLimit > 0 ? oversLimit * 6 : Infinity
@@ -35,6 +39,8 @@ export default function FingerCricketGame({ onExit }: Props) {
   }, [mode])
 
   function start() {
+    unlockAudio()
+    play('deal')
     setScores([0, 0])
     setWickets([0, 0])
     setBalls(0)
@@ -44,6 +50,7 @@ export default function FingerCricketGame({ onExit }: Props) {
     setBatPick(null)
     setBowlPick(null)
     setWinner(null)
+    setBurst(null)
     setLastMsg(`${names[0]} bats first · ${wicketsAllowed} wicket(s)${oversLimit ? ` · ${oversLimit} over(s)` : ''}`)
     setPhase('pick-bat')
   }
@@ -55,6 +62,10 @@ export default function FingerCricketGame({ onExit }: Props) {
     setBalls(nextBalls)
 
     if (bat === bowl) {
+      play('out')
+      setShake(true)
+      window.setTimeout(() => setShake(false), 400)
+      setBurst({ key: Date.now(), kind: 'out' })
       const nextW = [...wickets]
       nextW[batter] += 1
       setWickets(nextW)
@@ -67,12 +78,16 @@ export default function FingerCricketGame({ onExit }: Props) {
       return
     }
 
+    play('score')
+    setBurst({ key: Date.now(), kind: 'score' })
     const nextScores = [...scores]
     nextScores[batter] += bat
     setScores(nextScores)
     setLastMsg(`${names[batter]} scored ${bat}. Total ${nextScores[batter]}/${wickets[batter]}`)
 
     if (innings === 2 && target != null && nextScores[batter] > target) {
+      play('win')
+      setBurst({ key: Date.now(), kind: 'win' })
       setWinner(names[batter])
       setPhase('match-end')
       return
@@ -85,9 +100,11 @@ export default function FingerCricketGame({ onExit }: Props) {
   }
 
   function chooseBat(n: number) {
+    unlockAudio()
+    play('tap')
     if (isCpuBowler) {
       const cpu = FINGERS[Math.floor(Math.random() * 6)]
-      resolveBall(n, cpu)
+      window.setTimeout(() => resolveBall(n, cpu), 280)
       return
     }
     setBatPick(n)
@@ -96,6 +113,8 @@ export default function FingerCricketGame({ onExit }: Props) {
 
   function chooseBowl(n: number) {
     if (batPick == null) return
+    unlockAudio()
+    play('whoosh')
     resolveBall(batPick, n)
   }
 
@@ -135,13 +154,17 @@ export default function FingerCricketGame({ onExit }: Props) {
     }
     const a = scores[0]
     const b = scores[1]
-    setWinner(a === b ? 'Draw' : a > b ? names[0] : names[1])
+    const w = a === b ? 'Draw' : a > b ? names[0] : names[1]
+    setWinner(w)
+    play(w === 'Draw' ? 'lose' : 'win')
+    setBurst({ key: Date.now(), kind: w === 'Draw' ? 'out' : 'win' })
     setPhase('match-end')
   }
 
   return (
     <GameShell title="Finger Cricket" onExit={onExit}>
-      <section className="space-y-4 pt-2">
+      <section className={`relative space-y-4 pt-2 ${shake ? 'screen-shake' : ''}`}>
+        <BurstFX trigger={burst?.key ?? null} kind={burst?.kind ?? 'spark'} />
         {phase === 'setup' && (
           <>
             <div className="rounded-[22px] border border-[#d7c4a4] bg-[#fff9ef] p-4 shadow-sm">
@@ -294,9 +317,13 @@ export default function FingerCricketGame({ onExit }: Props) {
           <div className="space-y-3 rounded-[18px] border border-[#d7c4a4] bg-white p-4 text-center">
             <p className="text-sm font-bold text-[#594e60]">{lastMsg}</p>
             <div className="flex items-end justify-center gap-6">
-              <HandFingers count={batPick} tone="teal" size={100} label={names[batter]} />
+              <div className="hand-pop">
+                <HandFingers count={batPick} tone="teal" size={100} label={names[batter]} />
+              </div>
               <span className="pb-10 font-display text-xl font-extrabold text-[#cbb896]">vs</span>
-              <HandFingers count={bowlPick} tone="coral" size={100} label={names[bowler]} />
+              <div className="hand-pop">
+                <HandFingers count={bowlPick} tone="coral" size={100} label={names[bowler]} />
+              </div>
             </div>
             {phase === 'reveal' ? (
               <button type="button" onClick={nextBall} className="min-h-11 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-white">

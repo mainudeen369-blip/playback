@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
 
 type Props = { onExit: () => void }
@@ -22,6 +23,8 @@ export default function BookCricketGame({ onExit }: Props) {
   const [winner, setWinner] = useState<string | null>(null)
 
   function start() {
+    unlockAudio()
+    play('deal')
     setScores([0, 0])
     setTarget(null)
     setInnings(1)
@@ -34,6 +37,8 @@ export default function BookCricketGame({ onExit }: Props) {
 
   function openBook() {
     if (flipping) return
+    unlockAudio()
+    play('book')
     setFlipping(true)
     window.setTimeout(() => {
       const p = randomPage()
@@ -42,13 +47,16 @@ export default function BookCricketGame({ onExit }: Props) {
       setRuns(r)
       setFlipping(false)
       if (r === 0) {
+        play('out')
         setPhase('out')
         return
       }
+      play('score')
       const next = [...scores]
       next[batter] += r
       setScores(next)
       if (innings === 2 && target != null && next[batter] > target) {
+        play('win')
         setWinner(names[batter])
         setPhase('match-end')
       }

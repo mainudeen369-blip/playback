@@ -6,6 +6,7 @@ import PointsPopup from '../../components/PointsPopup'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { roleHint, roleLabel } from '../../i18n/translations'
 import { copyRoomLink, roomJoinUrl, shareRoomInvite } from '../../lib/roomLink'
+import { play, unlockAudio } from '../../lib/sound'
 import { dealPlayers, findByRole } from './logic'
 import PaperChit from './PaperChit'
 import type { Phase, Player, Role } from './types'
@@ -102,6 +103,8 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
   }
 
   function startLocalDeal() {
+    unlockAudio()
+    play('deal')
     const dealt = dealPlayers(names)
     setPlayers(dealt)
     setTurnIndex(0)
@@ -114,6 +117,8 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
 
   function openMyChitLocal() {
     if (!turnPlayer || turnPlayer.opened) return
+    unlockAudio()
+    play('unfold')
     setPlayers((prev) => prev.map((p, i) => (i === turnIndex ? { ...p, opened: true } : p)))
     setPopupPoints(10)
     setPhase('privateReveal')
@@ -135,6 +140,7 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
   function accuseLocal(playerId: string) {
     if (!chor || accusation) return
     const win = playerId === chor.id
+    play(win ? 'win' : 'lose')
     setAccusation(playerId)
     setCaught(win)
     setPopupPoints(win ? 50 : 30)
@@ -218,6 +224,8 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
   async function openOnline() {
     if (!room) return
     try {
+      unlockAudio()
+      play('unfold')
       const res = await api.openChit(room.code)
       setPopupPoints(res.points)
       applyOnlineRoom(res.room)
@@ -246,6 +254,7 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
     if (!room) return
     try {
       const res = await api.accuse(room.code, targetUserId)
+      play(res.caught ? 'win' : 'lose')
       setPopupPoints(res.awarded)
       applyOnlineRoom(res.room)
       void refresh()
