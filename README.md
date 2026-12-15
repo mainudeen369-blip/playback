@@ -6,6 +6,7 @@ Nostalgic childhood games — web now, Android later (Capacitor).
 
 - GitHub: https://github.com/mainudeen369-blip/playback  
 - Web (Vercel): https://playback-self.vercel.app  
+- API: **Render** (see [docs/RENDER.md](docs/RENDER.md)) — set `VITE_API_URL` on Vercel after first deploy  
 
 ## Run locally
 
@@ -24,13 +25,20 @@ npm run dev
 ```
 
 **Admin:** `admin` / `playback123`  
-**Default language:** Tamil (asked on first launch)  
+**Default language:** English (asked on first launch)  
 **Auth:** Guest or Create account  
 **Raja Rani:** pass-and-play or online room + points on unfold  
 
-## DigitalOcean
+## Hosting
 
-See [docs/DIGITAL_OCEAN.md](docs/DIGITAL_OCEAN.md) — recommended for API + future Postgres. Keep frontend on Vercel.
+| Stage | Web | API |
+|-------|-----|-----|
+| Now | Vercel | [Render](docs/RENDER.md) (free) |
+| More users | Vercel or DO | [DigitalOcean](docs/DIGITAL_OCEAN.md) + Postgres |
+
+## DigitalOcean (later)
+
+See [docs/DIGITAL_OCEAN.md](docs/DIGITAL_OCEAN.md) when you outgrow free Render.
 
 ## Folders
 

@@ -31,19 +31,19 @@ const categories = [
 ]
 
 const games = [
-  { name: 'Raja Rani', icon: 'crown', tone: 'bg-[#f9d67e]', category: 'Guessing Games', players: '4 players', rules: 'Write Raja, Rani, Chor, and Sipahi on four slips. Shuffle and draw one each. The Sipahi must guess who drew Chor before everyone reveals their role.' },
-  { name: 'Finger Cricket', icon: 'cricket', tone: 'bg-[#f8ada1]', category: 'Hand Games', players: '2 players', rules: 'The batter and bowler show one to six fingers at the same time. Different numbers add the batter’s number to the score. Matching numbers mean out. Swap roles and chase the score.' },
-  { name: 'Book Cricket', icon: 'book', tone: 'bg-[#a9dbcc]', category: 'Paper Games', players: '2 players', rules: 'Take turns opening a book to a random even-numbered page. The last digit counts as runs, except a zero means out. Swap turns and see who can score more.' },
-  { name: 'Dots & Boxes', icon: 'dots', tone: 'bg-[#cfc4f2]', category: 'Board Games', players: '2 players', rules: 'Take turns connecting two neighboring dots. Finish the fourth side of a box to claim it and take another turn. The player with the most boxes wins.' },
+  { name: 'Raja Rani', icon: 'crown', tone: 'bg-[#FFE8E5]', play: 'bg-[#C2410C]', category: 'Guessing Games', players: '4–6 Players', rules: 'Write Raja, Rani, Chor, and Sipahi on four slips. Shuffle and draw one each. The Sipahi must guess who drew Chor before everyone reveals their role.' },
+  { name: 'Finger Cricket', icon: 'cricket', tone: 'bg-[#E0F7F4]', play: 'bg-[#006A61]', category: 'Hand Games', players: '2 Players', rules: 'The batter and bowler show one to six fingers at the same time. Different numbers add the batter’s number to the score. Matching numbers mean out. Swap roles and chase the score.' },
+  { name: 'Book Cricket', icon: 'book', tone: 'bg-[#FFF3D1]', play: 'bg-[#9A5B00]', category: 'Paper Games', players: '2–4 Players', rules: 'Take turns opening a book to a random even-numbered page. The last digit counts as runs, except a zero means out. Swap turns and see who can score more.' },
+  { name: 'Dots & Boxes', icon: 'dots', tone: 'bg-[#FFEDE5]', play: 'bg-[#C2410C]', category: 'Board Games', players: '2–4 Players', rules: 'Take turns connecting two neighboring dots. Finish the fourth side of a box to claim it and take another turn. The player with the most boxes wins.' },
 ]
 type Game = typeof games[number]
 type Tab = 'Home' | 'Games' | 'Friends' | 'Profile'
 type Panel = { type: 'game'; game: Game } | { type: 'create' | 'join' | 'daily' }
 
 function GameArt({ kind }: { kind: string }) {
-  const ink = '#222039'
+  const ink = '#0E1A38'
   const texture = useId()
-  return <svg aria-hidden="true" className="h-full w-full" viewBox="0 0 160 94" preserveAspectRatio="xMidYMid slice" fill="none">
+  return <svg aria-hidden="true" className="h-full w-full" viewBox="0 0 160 160" preserveAspectRatio="xMidYMid slice" fill="none">
     <defs><pattern id={texture} width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".85" fill={ink} opacity=".22"/></pattern></defs>
     <circle cx="128" cy="25" r="38" fill={`url(#${texture})`}/>
     <circle cx="41" cy="86" r="32" fill={`url(#${texture})`}/>
@@ -93,13 +93,28 @@ function Avatar({ large = false }: { large?: boolean }) {
 }
 
 function GameCard({ game, onClick }: { game: Game; onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="group min-w-0 overflow-hidden rounded-[16px] border border-[#25213b]/10 bg-[#fffaf1] text-left shadow-[0_2px_3px_#3525150c] transition-transform hover:-translate-y-0.5">
-    <div className={`h-[77px] ${game.tone}`}><GameArt kind={game.icon}/></div>
-    <div className="flex min-h-11 items-center justify-between gap-1 px-2.5">
-      <span className="text-sm font-extrabold tracking-[-0.035em]">{game.name}</span>
-      <span className="shrink-0 text-[#5e5363] transition-transform group-hover:translate-x-0.5"><Icon name="chevron" size={15}/></span>
-    </div>
-  </button>
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex h-full min-w-0 flex-col gap-2 rounded-[18px] border border-[#E5D8C5] bg-white p-3 text-left shadow-sm transition-transform hover:-translate-y-0.5 hover:shadow-md"
+    >
+      <div className={`aspect-square w-full overflow-hidden rounded-[14px] ${game.tone}`}>
+        <GameArt kind={game.icon} />
+      </div>
+      <div className="mt-auto flex items-end justify-between gap-1 pt-1">
+        <span className="min-w-0">
+          <span className="block text-[15px] font-extrabold tracking-tight">{game.name}</span>
+          <span className="block text-xs font-semibold text-[#4A5568]">{game.players}</span>
+        </span>
+        <span className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full text-white shadow-sm ${game.play}`}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+        </span>
+      </div>
+    </button>
+  )
 }
 
 function SectionTitle({ title, action }: { title: string; action?: ReactNode }) {
@@ -246,7 +261,7 @@ export default function App({ onPlayRajaRani }: { onPlayRajaRani?: () => void })
             <h2 id="panel-title" className="font-display text-[26px] font-extrabold tracking-[-0.055em]">{panel.type === 'game' ? panel.game.name : panel.type === 'create' ? 'Create Room' : panel.type === 'join' ? 'Join Room' : 'Daily Challenge'}</h2>
             <button type="button" aria-label="Close dialog" onClick={close} className="grid size-11 shrink-0 place-items-center rounded-full bg-[#efe4d4]"><Icon name="close"/></button>
           </div>
-          {panel.type === 'game' && <><div className={`h-32 overflow-hidden rounded-[14px] ${panel.game.tone}`}><GameArt kind={panel.game.icon}/></div><p className="text-sm font-extrabold text-[#913a22]">{panel.game.category} · {panel.game.players}</p><h3 className="font-extrabold">How to play</h3><p className="text-sm leading-relaxed text-muted">{panel.game.rules}</p>{panel.game.name === 'Raja Rani' && onPlayRajaRani ? <button type="button" onClick={() => { close(); onPlayRajaRani() }} className="min-h-11 w-full rounded-xl bg-ink text-sm font-extrabold text-cream">Play Raja Rani — open the chits</button> : null}</>}
+          {panel.type === 'game' && <><div className={`mx-auto aspect-square w-full max-w-[200px] overflow-hidden rounded-[16px] ${panel.game.tone}`}><GameArt kind={panel.game.icon}/></div><p className="text-sm font-extrabold text-[#913a22]">{panel.game.category} · {panel.game.players}</p><h3 className="font-extrabold">How to play</h3><p className="text-sm leading-relaxed text-muted">{panel.game.rules}</p>{panel.game.name === 'Raja Rani' && onPlayRajaRani ? <button type="button" onClick={() => { close(); onPlayRajaRani() }} className={`min-h-11 w-full rounded-xl text-sm font-extrabold text-white ${panel.game.play}`}>Play Raja Rani — open the chits</button> : null}</>}
           {panel.type === 'create' && <><p className="text-sm text-muted">Use this code to try the Join Room flow on this device. It won’t connect other devices.</p><p className="rounded-xl bg-[#f5ead8] p-3 text-center font-display text-3xl font-extrabold tracking-[0.18em]">{roomCode}</p></>}
           {panel.type === 'join' && <form onSubmit={join} className="space-y-2.5"><label htmlFor="room-code" className="block text-sm font-extrabold">Room code</label><input id="room-code" value={roomDraft} onChange={event => {setRoomDraft(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setJoinMessage('')}} maxLength={6} placeholder="Enter 6 characters" className="min-h-11 w-full rounded-xl border border-[#8a7768] bg-[#fffaf1] px-3 text-sm"/><button type="submit" disabled={roomDraft.length !== 6} className="min-h-11 w-full rounded-xl bg-ink text-sm font-extrabold text-cream disabled:bg-[#e5d9c8] disabled:text-muted">Join preview room</button><p role="status" className="text-sm text-muted">{joinMessage}</p></form>}
           {panel.type === 'daily' && <><p className="text-sm text-muted">Finger Cricket twist: match the bowler’s number to take a wicket. Pick a number from 1 to 6.</p><div className="grid grid-cols-6 gap-1.5">{[1, 2, 3, 4, 5, 6].map(number => <button key={number} type="button" disabled={done} aria-label={`Pick ${number}`} onClick={() => playDaily(number)} className="min-h-11 rounded-lg bg-[#fbe5a7] font-extrabold enabled:hover:bg-[#fad477] disabled:bg-[#efe4d4]">{number}</button>)}</div><p role="status" className="text-sm font-bold text-muted">{done ? `Wicket! You both picked ${dailyTarget}. Challenge complete.` : dailyTarget !== null ? `You picked ${dailyPick} and the bowler picked ${dailyTarget}. Try again!` : ''}</p></>}

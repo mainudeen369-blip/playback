@@ -1,6 +1,7 @@
-# DigitalOcean — quick setup (Playback)
+# DigitalOcean — scale-up (Playback)
 
-Skip Vercel for the full stack. Put **web + API** on DigitalOcean.
+**Early stage:** keep the UI on Vercel and the API on [Render](./RENDER.md) (free).  
+**When you have more users:** move the API here (always-on + Postgres). You can keep Vercel for the web, or host web + API on DO.
 
 ## 1) Account
 1. Sign up: https://cloud.digitalocean.com  

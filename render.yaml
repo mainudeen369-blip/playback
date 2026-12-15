@@ -1,0 +1,24 @@
+# Playback API on Render (free → paid as you grow).
+# Dashboard: https://dashboard.render.com → New → Blueprint → this repo
+# Frontend stays on Vercel; set VITE_API_URL to the Render service URL, then redeploy.
+
+services:
+  - type: web
+    name: playback-api
+    runtime: node
+    plan: free
+    rootDir: api
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_USER
+        value: admin
+      - key: ADMIN_PASS
+        sync: false
+      - key: JSON_DB_PATH
+        value: /opt/render/project/src/data/playback.json
