@@ -1,0 +1,13 @@
+{
+  "name": "playback-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Playback — web + Android. Designs live in app/ with a Design 1 / Design 2 switcher.",
+  "scripts": {
+    "dev": "npm --prefix app run dev",
+    "build": "npm --prefix app run build",
+    "android": "npm --prefix app run android",
+    "android:sync": "npm --prefix app run android:sync",
+    "android:open": "npm --prefix app run android:open"
+  }
+}

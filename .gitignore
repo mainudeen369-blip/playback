@@ -1,0 +1,25 @@
+node_modules/
+dist/
+build/
+.cache/
+.vite/
+.env*
+*.log
+*.tsbuildinfo
+.DS_Store
+.vercel/
+*.zip
+_stitch_unzip_check/
+
+# Android / Capacitor local
+app/android/.gradle/
+app/android/app/build/
+app/android/build/
+app/android/local.properties
+app/android/capacitor-cordova-android-plugins/build/
+**/.idea/
+**/*.iml
+
+# Reference export tooling noise
+design-1/node_modules/
+design-1/dist/

@@ -1,0 +1,10 @@
+{
+  "description": "Relive classic 90s childhood games like Raja Rani and Finger Cricket, challenge friends in multiplayer, and discover daily nostalgia-filled games.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

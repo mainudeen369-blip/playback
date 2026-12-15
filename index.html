@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Playback — Choose UI Design</title>
+  <style>
+    :root {
+      --ink: #14213d;
+      --cream: #fff9f0;
+      --coral: #ff6b5b;
+      --marigold: #ffb703;
+      --teal: #14b8a6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse 80% 50% at 10% 0%, #ffe8e5 0%, transparent 55%),
+        radial-gradient(ellipse 70% 45% at 90% 10%, #fff3d1 0%, transparent 50%),
+        var(--cream);
+      display: grid;
+      place-items: center;
+      padding: 2rem;
+    }
+    .wrap { width: min(720px, 100%); }
+    h1 {
+      margin: 0 0 0.35rem;
+      font-size: clamp(2rem, 5vw, 2.75rem);
+      letter-spacing: -0.04em;
+    }
+    p { margin: 0 0 1.75rem; opacity: 0.75; line-height: 1.5; }
+    .grid {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    }
+    a {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      background: #fff;
+      border: 2px solid #14213d22;
+      border-radius: 18px;
+      padding: 1.25rem 1.35rem;
+      box-shadow: 0 8px 24px #14213d12;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    a:hover { transform: translateY(-3px); border-color: var(--ink); }
+    .tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 0.25rem 0.55rem;
+      border-radius: 999px;
+      margin-bottom: 0.75rem;
+    }
+    .d1 .tag { background: #ffe8e5; color: #8c2d0a; }
+    .d2 .tag { background: #e0f7f4; color: #004d46; }
+    h2 { margin: 0 0 0.4rem; font-size: 1.25rem; }
+    .meta { margin: 0; font-size: 0.9rem; opacity: 0.7; line-height: 1.45; }
+    .ports { margin-top: 1.5rem; font-size: 0.85rem; opacity: 0.65; }
+    code { background: #14213d10; padding: 0.1rem 0.35rem; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>PLAYBACK</h1>
+    <p>Two AI UI designs are ready. Open either, then confirm which one you want to build the game on.</p>
+    <div class="grid">
+      <a class="d1" href="http://localhost:5173/" target="_blank" rel="noopener">
+        <span class="tag">Design 1</span>
+        <h2>Figma Make — React</h2>
+        <p class="meta">Interactive React + Vite + Tailwind app with Home, Games, Friends, Profile, create/join room flows.</p>
+      </a>
+      <a class="d2" href="http://localhost:5174/" target="_blank" rel="noopener">
+        <span class="tag">Design 2</span>
+        <h2>Stitch — Static HTML</h2>
+        <p class="meta">Nostalgic gaming home screen from Stitch (Tailwind CDN). Strong visual reference for look &amp; feel.</p>
+      </a>
+    </div>
+    <p class="ports">Design 1 → <code>:5173</code> · Design 2 → <code>:5174</code> · Picker → <code>:5180</code></p>
+  </div>
+</body>
+</html>
