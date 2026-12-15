@@ -1,39 +1,41 @@
 # Playback
 
-Nostalgic childhood games (Raja Rani, Finger Cricket, Book Cricket, Dots & Boxes) — **web + Android**, with both AI UI designs kept switchable.
+Nostalgic childhood games — web now, Android later (Capacitor).
 
-## App
+## Live
 
-Unified app lives in [`app/`](app/):
+- GitHub: https://github.com/mainudeen369-blip/playback  
+- Web (Vercel): https://playback-self.vercel.app  
 
-| | |
-|---|---|
-| Design 1 | Figma Make React UI (`app/src/designs/design1`) |
-| Design 2 | Stitch UI ported to React (`app/src/designs/design2`) |
-| Switcher | Top-right **Design 1 / Design 2** (saved in `localStorage`) |
-| Android | Capacitor (`app/android`) |
-
-Reference exports (read-only): `design-1/`, `design-2/`.
-
-## Run (web)
+## Run locally
 
 ```bash
+# API (auth, rooms, points, admin)
+cd api
+npm install
+npm run dev
+# http://127.0.0.1:8787
+
+# Web UI
 cd app
 npm install
 npm run dev
+# http://127.0.0.1:5173
 ```
 
-Open http://127.0.0.1:5173/ and toggle designs.
+**Admin:** `admin` / `playback123`  
+**Default language:** Tamil (asked on first launch)  
+**Auth:** Guest or Create account  
+**Raja Rani:** pass-and-play or online room + points on unfold  
 
-## Android
+## DigitalOcean
 
-```bash
-cd app
-npm run build
-npx cap sync android
-npx cap open android
-```
+See [docs/DIGITAL_OCEAN.md](docs/DIGITAL_OCEAN.md) — recommended for API + future Postgres. Keep frontend on Vercel.
 
-Or from repo root: `npm run android` (after `app` deps are installed).
+## Folders
 
-Requires Android Studio / SDK.
+| Path | Purpose |
+|------|---------|
+| `app/` | React web + Capacitor Android |
+| `api/` | Game API (JSON DB for now) |
+| `design-1/` / `design-2/` | UI reference exports |

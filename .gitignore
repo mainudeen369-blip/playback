@@ -1,6 +1,9 @@
 node_modules/
 dist/
 build/
+api/data/
+api/data/*.sqlite
+api/data/*.sqlite-*
 .cache/
 .vite/
 .env*

@@ -99,7 +99,7 @@ function Shell({ children }: { children: ReactNode }) {
   )
 }
 
-export default function Design2() {
+export default function Design2({ onPlayRajaRani }: { onPlayRajaRani?: () => void }) {
   const [tab, setTab] = useState<Tab>('home')
   const [roomDraft, setRoomDraft] = useState('')
   const [roomCode, setRoomCode] = useState('')
@@ -238,6 +238,9 @@ export default function Design2() {
                       <button
                         type="button"
                         aria-label={`Play ${game.name}`}
+                        onClick={() => {
+                          if (game.name === 'Raja Rani' && onPlayRajaRani) onPlayRajaRani()
+                        }}
                         className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white shadow-sm active:scale-95 ${game.accent}`}
                       >
                         <Icon name="play_arrow" filled className="text-[20px]" />
@@ -368,7 +371,14 @@ export default function Design2() {
             {tab === 'games' && (
               <div className="grid grid-cols-2 gap-3">
                 {games.map((game) => (
-                  <article key={game.name} className="overflow-hidden rounded-2xl border border-[#E5D8C5] bg-white shadow-sm">
+                  <button
+                    key={game.name}
+                    type="button"
+                    onClick={() => {
+                      if (game.name === 'Raja Rani' && onPlayRajaRani) onPlayRajaRani()
+                    }}
+                    className="overflow-hidden rounded-2xl border border-[#E5D8C5] bg-white text-left shadow-sm"
+                  >
                     <div className={`aspect-[4/3] ${game.tone}`}>
                       <GameArt kind={game.art} />
                     </div>
@@ -376,7 +386,7 @@ export default function Design2() {
                       <h3 className="font-d2-headline font-semibold">{game.name}</h3>
                       <p className="text-xs text-[#4A5568]">{game.players}</p>
                     </div>
-                  </article>
+                  </button>
                 ))}
               </div>
             )}

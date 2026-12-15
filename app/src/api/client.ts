@@ -1,0 +1,122 @@
+const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '' : 'http://127.0.0.1:8787')
+
+function token() {
+  try {
+    return localStorage.getItem('playback.token')
+  } catch {
+    return null
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers || {})
+  headers.set('Content-Type', 'application/json')
+  const auth = token()
+  if (auth) headers.set('Authorization', `Bearer ${auth}`)
+  const res = await fetch(`${API_BASE}${path}`, { ...init, headers })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`)
+  return data as T
+}
+
+export type PublicSettings = {
+  defaultLanguage: string
+  availableLanguages: string[]
+  appName: string
+  pointsUnfold: number
+  pointsSipahiWin: number
+  pointsChorEscape: number
+}
+
+export type User = {
+  id: string
+  username?: string | null
+  email?: string | null
+  displayName: string
+  isGuest: boolean
+  isAdmin: boolean
+  points: number
+  preferredLang: string
+}
+
+export type Room = {
+  code: string
+  hostId: string
+  game: string
+  status: string
+  payload: {
+    turnIndex?: number
+    accusation?: string | null
+    caught?: boolean | null
+    lastUnfoldPoints?: number
+    resultPoints?: number
+  }
+  players: Array<{
+    userId: string
+    displayName: string
+    isGuest: boolean
+    seat: number
+    role: string | null
+    opened: boolean
+    pointsEarned: number
+    totalPoints: number
+  }>
+}
+
+export const api = {
+  base: API_BASE,
+  publicSettings: () => request<PublicSettings>('/api/settings/public'),
+  guest: (displayName: string, lang: string) =>
+    request<{ token: string; user: User }>('/api/auth/guest', {
+      method: 'POST',
+      body: JSON.stringify({ displayName, lang }),
+    }),
+  register: (body: Record<string, string>) =>
+    request<{ token: string; user: User }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  login: (username: string, password: string) =>
+    request<{ token: string; user: User }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    }),
+  me: () => request<{ user: User }>('/api/me'),
+  patchMe: (body: Record<string, string>) =>
+    request<{ user: User }>('/api/me', { method: 'PATCH', body: JSON.stringify(body) }),
+  createRoom: () => request<{ room: Room }>('/api/rooms', { method: 'POST' }),
+  joinRoom: (code: string) =>
+    request<{ room: Room }>(`/api/rooms/${code}/join`, { method: 'POST' }),
+  getRoom: (code: string) => request<{ room: Room }>(`/api/rooms/${code}`),
+  startRoom: (code: string) =>
+    request<{ room: Room }>(`/api/rooms/${code}/start`, { method: 'POST' }),
+  openChit: (code: string) =>
+    request<{ room: Room; points: number; role: string }>(`/api/rooms/${code}/open`, {
+      method: 'POST',
+    }),
+  passTurn: (code: string) =>
+    request<{ room: Room }>(`/api/rooms/${code}/pass`, { method: 'POST' }),
+  accuse: (code: string, targetUserId: string) =>
+    request<{ room: Room; caught: boolean; awarded: number }>(`/api/rooms/${code}/accuse`, {
+      method: 'POST',
+      body: JSON.stringify({ targetUserId }),
+    }),
+  adminSettings: () => request<{ settings: Record<string, string> }>('/api/admin/settings'),
+  saveAdminSettings: (settings: Record<string, string>) =>
+    request<{ settings: Record<string, string> }>('/api/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    }),
+  adminUsers: () =>
+    request<{
+      users: Array<{
+        id: string
+        username?: string
+        displayName: string
+        isGuest: boolean
+        isAdmin: boolean
+        points: number
+        preferredLang: string
+      }>
+    }>('/api/admin/users'),
+}

@@ -1,0 +1,423 @@
+import { useEffect, useMemo, useState } from 'react'
+import { io, type Socket } from 'socket.io-client'
+import { api, type Room } from '../../api/client'
+import { useAuth } from '../../auth/AuthContext'
+import PointsPopup from '../../components/PointsPopup'
+import { useLanguage } from '../../i18n/LanguageContext'
+import { roleHint, roleLabel } from '../../i18n/translations'
+import { dealPlayers, findByRole } from './logic'
+import PaperChit from './PaperChit'
+import type { Phase, Player, Role } from './types'
+
+type Props = { onExit: () => void }
+type Mode = 'menu' | 'local' | 'online'
+
+export default function RajaRaniGame({ onExit }: Props) {
+  const { user, refresh } = useAuth()
+  const { lang, t } = useLanguage()
+  const [mode, setMode] = useState<Mode>('menu')
+  const [phase, setPhase] = useState<Phase>('lobby')
+  const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4'])
+  const [players, setPlayers] = useState<Player[]>([])
+  const [turnIndex, setTurnIndex] = useState(0)
+  const [coverOn, setCoverOn] = useState(false)
+  const [accusation, setAccusation] = useState<string | null>(null)
+  const [caught, setCaught] = useState<boolean | null>(null)
+  const [popupPoints, setPopupPoints] = useState<number | null>(null)
+  const [room, setRoom] = useState<Room | null>(null)
+  const [joinCode, setJoinCode] = useState('')
+  const [error, setError] = useState('')
+  const [socket, setSocket] = useState<Socket | null>(null)
+
+  const turnPlayer = players[turnIndex]
+  const sipahi = useMemo(() => findByRole(players, 'Sipahi'), [players])
+  const chor = useMemo(() => findByRole(players, 'Chor'), [players])
+
+  useEffect(() => {
+    if (mode !== 'online' || !room?.code) return
+    const s = io(api.base || window.location.origin, { transports: ['websocket', 'polling'] })
+    s.emit('join-room', room.code)
+    s.on('room', (next: Room) => applyOnlineRoom(next))
+    s.on('points', (payload: { userId: string; points: number }) => {
+      if (payload.userId === user?.id) {
+        setPopupPoints(payload.points)
+        void refresh()
+      }
+    })
+    setSocket(s)
+    return () => {
+      s.disconnect()
+      setSocket(null)
+    }
+  }, [mode, room?.code, user?.id])
+
+  function applyOnlineRoom(next: Room) {
+    setRoom(next)
+    setPhase(
+      next.status === 'lobby'
+        ? 'lobby'
+        : next.status === 'dealing'
+          ? 'dealing'
+          : next.status === 'privateReveal'
+            ? 'privateReveal'
+            : next.status === 'accuse'
+              ? 'accuse'
+              : next.status === 'result'
+                ? 'result'
+                : 'lobby',
+    )
+    setTurnIndex(next.payload.turnIndex ?? 0)
+    setAccusation(next.payload.accusation ?? null)
+    setCaught(next.payload.caught ?? null)
+    setPlayers(
+      next.players.map((p, index) => ({
+        id: p.userId,
+        name: p.displayName,
+        role: (p.role as Role) || 'Raja',
+        opened: p.opened,
+        seat: index,
+      })),
+    )
+  }
+
+  function startLocalDeal() {
+    const dealt = dealPlayers(names)
+    setPlayers(dealt)
+    setTurnIndex(0)
+    setAccusation(null)
+    setCaught(null)
+    setCoverOn(false)
+    setPhase('dealing')
+    setMode('local')
+  }
+
+  function openMyChitLocal() {
+    if (!turnPlayer || turnPlayer.opened) return
+    setPlayers((prev) => prev.map((p, i) => (i === turnIndex ? { ...p, opened: true } : p)))
+    setPopupPoints(10)
+    setPhase('privateReveal')
+  }
+
+  function hideAndPassLocal() {
+    setCoverOn(true)
+    window.setTimeout(() => {
+      setCoverOn(false)
+      const next = turnIndex + 1
+      if (next >= players.length) setPhase('accuse')
+      else {
+        setTurnIndex(next)
+        setPhase('dealing')
+      }
+    }, 700)
+  }
+
+  function accuseLocal(playerId: string) {
+    if (!chor || accusation) return
+    const win = playerId === chor.id
+    setAccusation(playerId)
+    setCaught(win)
+    setPopupPoints(win ? 50 : 30)
+    setPhase('result')
+  }
+
+  async function createOnline() {
+    setError('')
+    try {
+      const { room: next } = await api.createRoom()
+      setMode('online')
+      applyOnlineRoom(next)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed')
+    }
+  }
+
+  async function joinOnline() {
+    setError('')
+    try {
+      const { room: next } = await api.joinRoom(joinCode.trim().toUpperCase())
+      setMode('online')
+      applyOnlineRoom(next)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed')
+    }
+  }
+
+  async function startOnline() {
+    if (!room) return
+    setError('')
+    try {
+      const { room: next } = await api.startRoom(room.code)
+      applyOnlineRoom(next)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed')
+    }
+  }
+
+  async function openOnline() {
+    if (!room) return
+    try {
+      const res = await api.openChit(room.code)
+      setPopupPoints(res.points)
+      applyOnlineRoom(res.room)
+      void refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed')
+    }
+  }
+
+  async function passOnline() {
+    if (!room) return
+    setCoverOn(true)
+    try {
+      const res = await api.passTurn(room.code)
+      window.setTimeout(() => {
+        setCoverOn(false)
+        applyOnlineRoom(res.room)
+      }, 700)
+    } catch (err) {
+      setCoverOn(false)
+      setError(err instanceof Error ? err.message : 'Failed')
+    }
+  }
+
+  async function accuseOnline(targetUserId: string) {
+    if (!room) return
+    try {
+      const res = await api.accuse(room.code, targetUserId)
+      setPopupPoints(res.awarded)
+      applyOnlineRoom(res.room)
+      void refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed')
+    }
+  }
+
+  const myOnlineTurn =
+    mode === 'online' && room && user
+      ? room.players[room.payload.turnIndex ?? 0]?.userId === user.id
+      : false
+
+  return (
+    <div className="flex min-h-dvh justify-center bg-[#e8dcc8] sm:items-center sm:p-6">
+      <PointsPopup points={popupPoints} label={t('plusPoints')} />
+      <div className="relative flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#fff6e6_0%,#f4e6cf_55%,#ead7bc_100%)] text-[#211e37] sm:h-[min(860px,calc(100dvh-48px))] sm:rounded-[30px] sm:shadow-[0_24px_80px_#35263b33] sm:ring-1 sm:ring-[#211e3714]">
+        <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
+          <button type="button" onClick={onExit} className="rounded-full bg-[#211e37]/08 px-3 py-2 text-sm font-extrabold">
+            ← {t('lobby')}
+          </button>
+          <div className="text-center">
+            <p className="text-[11px] font-extrabold tracking-[0.16em] text-[#913a22] uppercase">{t('appName')}</p>
+            <h1 className="font-display text-xl font-extrabold tracking-tight">Raja Rani</h1>
+          </div>
+          <div className="min-w-[72px] text-right text-xs font-extrabold text-[#c2410c]">
+            {user?.points ?? 0} {t('points')}
+          </div>
+        </header>
+
+        <main className="relative min-h-0 flex-1 overflow-y-auto px-4 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {mode === 'menu' && (
+            <section className="space-y-3 pt-2">
+              <div className="rounded-[22px] border border-[#d7c4a4] bg-[#fff9ef] p-4 shadow-sm">
+                <p className="font-display text-2xl font-extrabold tracking-tight">{t('foldPassAccuse')}</p>
+                <p className="mt-1 text-sm leading-relaxed text-[#594e60]">{t('rajaRaniHelp')}</p>
+              </div>
+              <button type="button" onClick={() => setMode('local')} className="min-h-12 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-[#fff7e9]">
+                {t('localPassPlay')}
+              </button>
+              <button type="button" onClick={() => void createOnline()} className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white">
+                {t('createRoom')}
+              </button>
+              <div className="flex gap-2">
+                <input
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                  placeholder={t('roomCode')}
+                  className="min-h-12 flex-1 rounded-[14px] border border-[#cbb896] bg-white px-3 font-mono text-sm tracking-widest uppercase"
+                />
+                <button type="button" onClick={() => void joinOnline()} className="min-h-12 rounded-[14px] bg-[#006A61] px-4 text-sm font-extrabold text-white">
+                  {t('joinRoom')}
+                </button>
+              </div>
+              {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
+            </section>
+          )}
+
+          {mode === 'local' && phase === 'lobby' && (
+            <section className="space-y-4 pt-2">
+              {names.map((name, index) => (
+                <label key={index} className="block">
+                  <span className="mb-1 block text-xs font-bold uppercase">Seat {index + 1}</span>
+                  <input
+                    value={name}
+                    onChange={(e) => {
+                      const next = [...names]
+                      next[index] = e.target.value
+                      setNames(next)
+                    }}
+                    className="min-h-11 w-full rounded-xl border border-[#cbb896] bg-[#fffaf1] px-3 text-sm font-semibold"
+                  />
+                </label>
+              ))}
+              <button type="button" onClick={startLocalDeal} className="min-h-12 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-[#fff7e9]">
+                {t('startGame')}
+              </button>
+            </section>
+          )}
+
+          {mode === 'online' && phase === 'lobby' && room && (
+            <section className="space-y-4 pt-2">
+              <div className="rounded-[18px] bg-[#211e37] p-4 text-center text-[#fff7e8]">
+                <p className="text-xs font-bold tracking-[0.14em] text-[#ffd27c] uppercase">{t('roomCode')}</p>
+                <p className="font-display text-4xl font-extrabold tracking-[0.2em]">{room.code}</p>
+                <p className="text-sm text-[#d8cfc0]">{t('waitingPlayers')}</p>
+              </div>
+              <ul className="space-y-2">
+                {room.players.map((p) => (
+                  <li key={p.userId} className="rounded-xl border border-[#d7c4a4] bg-white px-3 py-2 text-sm font-bold">
+                    {p.displayName} {p.userId === room.hostId ? `· ${t('host')}` : ''}
+                  </li>
+                ))}
+              </ul>
+              {user?.id === room.hostId ? (
+                <button type="button" onClick={() => void startOnline()} className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white">
+                  {room.players.length === 4 ? t('startGame') : t('needFour')}
+                </button>
+              ) : (
+                <p className="text-center text-sm font-semibold text-[#594e60]">{t('waitingPlayers')}</p>
+              )}
+              {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
+            </section>
+          )}
+
+          {(phase === 'dealing' || phase === 'privateReveal') && (mode === 'local' ? turnPlayer : room) && (
+            <section className="flex flex-col items-center gap-5 pt-3">
+              <div className="w-full rounded-[18px] bg-[#211e37] px-4 py-3 text-center text-[#fff7e8]">
+                <p className="text-xs font-bold tracking-[0.14em] text-[#ffd27c] uppercase">{t('passPhone')}</p>
+                <p className="font-display text-2xl font-extrabold tracking-tight">
+                  {mode === 'local' ? turnPlayer?.name : room?.players[turnIndex]?.displayName} · {t('yourTurn')}
+                </p>
+                <p className="text-sm text-[#d8cfc0]">{phase === 'dealing' ? t('openPaper') : t('memorize')}</p>
+              </div>
+
+              {(mode === 'local' || myOnlineTurn || phase === 'privateReveal') && (
+                <PaperChit
+                  role={(mode === 'local' ? turnPlayer?.role : room?.players[turnIndex]?.role) as Role}
+                  open={phase === 'privateReveal' && (mode === 'local' || myOnlineTurn || !!room?.players[turnIndex]?.opened)}
+                  label={mode === 'local' ? turnPlayer?.name : room?.players[turnIndex]?.displayName}
+                  size="lg"
+                  lang={lang}
+                  pointsAwarded={phase === 'privateReveal' ? popupPoints : null}
+                  onToggle={
+                    phase === 'dealing' && (mode === 'local' || myOnlineTurn)
+                      ? mode === 'local'
+                        ? openMyChitLocal
+                        : () => void openOnline()
+                      : undefined
+                  }
+                />
+              )}
+
+              {phase === 'privateReveal' && (mode === 'local' || myOnlineTurn) && (
+                <div className="w-full space-y-3">
+                  <p className="text-center text-sm font-semibold text-[#594e60]">
+                    {t('youAre')}{' '}
+                    <span className="font-extrabold">
+                      {roleLabel(lang, (mode === 'local' ? turnPlayer?.role : room?.players.find((p) => p.userId === user?.id)?.role) as Role)}
+                    </span>
+                    . {t('keepSecret')}
+                  </p>
+                  <p className="text-center text-xs text-[#594e60]">
+                    {roleHint(lang, (mode === 'local' ? turnPlayer?.role : room?.players.find((p) => p.userId === user?.id)?.role) as Role)}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={mode === 'local' ? hideAndPassLocal : () => void passOnline()}
+                    className="flex min-h-12 w-full items-center justify-center rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white"
+                  >
+                    {t('foldPass')}
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+
+          {phase === 'accuse' && (
+            <section className="space-y-4 pt-2">
+              <div className="rounded-[18px] border border-[#9ad7cf] bg-[#e7faf6] p-4">
+                <p className="text-xs font-extrabold tracking-[0.14em] text-[#0f766e] uppercase">{t('accusation')}</p>
+                <h2 className="font-display text-2xl font-extrabold tracking-tight">
+                  {mode === 'local' ? sipahi?.name : room?.players.find((p) => p.role === 'Sipahi')?.displayName} · {roleLabel(lang, 'Sipahi')}
+                </h2>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {(mode === 'local' ? players : room?.players || [])
+                  .filter((p) => (mode === 'local' ? (p as Player).role !== 'Sipahi' : (p as Room['players'][number]).role !== 'Sipahi'))
+                  .map((p) => {
+                    const id = mode === 'local' ? (p as Player).id : (p as Room['players'][number]).userId
+                    const name = mode === 'local' ? (p as Player).name : (p as Room['players'][number]).displayName
+                    const canAccuse =
+                      mode === 'local' || room?.players.find((x) => x.role === 'Sipahi')?.userId === user?.id
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        disabled={!canAccuse}
+                        onClick={() => (mode === 'local' ? accuseLocal(id) : void accuseOnline(id))}
+                        className="rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] p-4 text-left shadow-sm disabled:opacity-50"
+                      >
+                        <span className="font-display text-lg font-extrabold">{name}</span>
+                        <span className="mt-1 block text-xs font-bold tracking-wide text-[#913a22] uppercase">{t('accuseAsChor')}</span>
+                      </button>
+                    )
+                  })}
+              </div>
+            </section>
+          )}
+
+          {phase === 'result' && (
+            <section className="space-y-4 pt-2">
+              <div className={`rounded-[22px] p-4 text-center ${caught ? 'border border-[#86d5b0] bg-[#e7f8ef]' : 'border border-[#f2b4ad] bg-[#ffe8e5]'}`}>
+                <p className="text-xs font-extrabold tracking-[0.14em] uppercase">{caught ? t('caught') : t('escaped')}</p>
+                <h2 className="font-display text-3xl font-extrabold tracking-tight">
+                  {caught ? roleLabel(lang, 'Sipahi') : roleLabel(lang, 'Chor')}
+                </h2>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {(mode === 'local' ? players : room?.players || []).map((p) => {
+                  const role = (mode === 'local' ? (p as Player).role : (p as Room['players'][number]).role) as Role
+                  const name = mode === 'local' ? (p as Player).name : (p as Room['players'][number]).displayName
+                  return (
+                    <div key={name + role} className="flex flex-col items-center gap-2 rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] p-3">
+                      <PaperChit role={role} open label={name} lang={lang} />
+                    </div>
+                  )
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('menu')
+                  setPhase('lobby')
+                  setRoom(null)
+                  setPlayers([])
+                  socket?.disconnect()
+                }}
+                className="min-h-12 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-[#fff7e9]"
+              >
+                {t('playAgain')}
+              </button>
+            </section>
+          )}
+        </main>
+
+        {coverOn && (
+          <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#211e37]/92 px-8 text-center text-[#fff7e8]">
+            <div>
+              <p className="font-display text-3xl font-extrabold tracking-tight">{t('passPhone')}</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

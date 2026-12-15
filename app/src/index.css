@@ -62,3 +62,135 @@
     }
   }
 }
+
+/* Raja Rani folded-paper chit — top flap unfolds */
+.paper-chit {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.paper-sheet {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  perspective: 1000px;
+}
+
+.paper-sheet-base {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #fffaf0 0%, var(--role-paper, #f7ebda) 100%);
+  border: 1px solid #c9b089;
+  box-shadow: 0 12px 28px #35251524;
+}
+
+.paper-role {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity 0.25s ease 0.28s,
+    transform 0.35s ease 0.22s;
+}
+
+.paper-sheet.is-open .paper-role {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.paper-flap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+  z-index: 2;
+  transition:
+    transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.35s ease 0.05s;
+  transform-origin: top center;
+}
+
+.paper-sheet.is-open .paper-flap {
+  transform: translateY(-18%) scaleY(0.18);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.paper-flap-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, transparent 48%, #6b4e3214 50%, transparent 52%),
+    linear-gradient(165deg, #fff6e4 0%, #f0dfc0 58%, #e4cfa8 100%);
+  border: 1px solid #c9b089;
+  box-shadow:
+    0 10px 24px #35251522,
+    inset 0 -14px 22px #6b4e3214;
+}
+
+.paper-flap-face::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 50%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #8b6a4599, transparent);
+  box-shadow: 0 6px 10px #6b4e3220;
+}
+
+.paper-noise {
+  position: absolute;
+  inset: 0;
+  opacity: 0.18;
+  background-image: radial-gradient(#8b6a45 0.8px, transparent 0.8px);
+  background-size: 8px 8px;
+  pointer-events: none;
+}
+
+.paper-seal {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  opacity: 0.9;
+  box-shadow: 0 2px 0 #14213d33;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper-flap,
+  .paper-role {
+    transition: none !important;
+  }
+}
+
+@keyframes points-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.9);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-24px) scale(1);
+  }
+}
+
+.points-pop > div {
+  animation: points-pop 1.5s ease forwards;
+}

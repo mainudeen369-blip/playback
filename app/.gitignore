@@ -26,3 +26,5 @@ local.properties
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+.vercel
