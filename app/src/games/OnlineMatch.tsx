@@ -61,7 +61,9 @@ export default function OnlineMatch({ room: initial, onExit }: Props) {
       transports: ['websocket', 'polling'],
       auth: { token: token() },
     })
-    socket.emit('join-room', room.code)
+    const join = () => socket?.emit('join-room', room.code)
+    socket.on('connect', join)
+    if (socket.connected) join()
     socket.on('room', (next: Room) => {
       if (next?.code === room.code) setRoom(next)
     })
@@ -161,10 +163,14 @@ export default function OnlineMatch({ room: initial, onExit }: Props) {
 
         {me?.lost ? <p className="rounded-xl bg-[#ffe8e5] px-3 py-2 text-sm font-extrabold text-[#9f1239]">You lost this match{me.lostReason ? ` because you ${me.lostReason === 'leave' ? 'left' : 'lost connection'}` : ''}.</p> : null}
 
+        {room.status === 'closed' ? (
+          <p className="rounded-xl bg-[#ffe8e5] px-3 py-2 text-sm font-extrabold text-[#9f1239]">The host left, so this room is closed. Ask them for a new link.</p>
+        ) : null}
+
         {room.status === 'lobby' ? (
           <div className="space-y-3">
             <p className="text-sm font-semibold text-[#594e60]">
-              {room.players.length}/{maxPlayers} players. Start with {minPlayers} to {maxPlayers}. Leaving the lobby does not count as a match loss. Leaving or dropping after start does.
+              {room.players.length}/{maxPlayers} players. The link stays open until the host starts or leaves. Host taps Start game when {minPlayers} to {maxPlayers} friends are in.
             </p>
             {user?.id === room.hostId ? (
               <button type="button" disabled={room.players.length < minPlayers} onClick={() => void start()} className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white disabled:opacity-50">
@@ -185,7 +191,7 @@ export default function OnlineMatch({ room: initial, onExit }: Props) {
         ) : null}
 
         <button type="button" onClick={() => void leave()} className="min-h-12 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-[#fff7e9]">
-          {room.status === 'lobby' ? 'Leave room' : me?.lost || finished ? 'Back home' : 'Leave and lose'}
+          {room.status === 'lobby' || room.status === 'closed' ? 'Leave room' : me?.lost || finished ? 'Back home' : 'Leave and lose'}
         </button>
         {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
       </section>

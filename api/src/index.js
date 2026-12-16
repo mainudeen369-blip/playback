@@ -21,6 +21,7 @@ import {
   startMatchPresence,
   sweepAll,
   sweepRoom,
+  touchPlayer,
 } from './presence.js'
 import {
   accuse,
@@ -151,6 +152,7 @@ app.get('/api/rooms/:code', requireUser, (req, res) => {
 })
 
 app.post('/api/rooms/:code/start', requireUser, (req, res) => {
+  touchPlayer(req.params.code, req.user.id)
   const result = startRoom(req.params.code, req.user.id, { rounds: req.body?.rounds })
   if (result.error) return res.status(400).json(result)
   startMatchPresence(result.room.code)

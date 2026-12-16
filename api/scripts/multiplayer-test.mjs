@@ -119,7 +119,12 @@ try {
     const tooSoon = await req(`/api/rooms/${code}/start`, { method: 'POST', token: host.token, body: {} })
     check(`${game} start below min rejected`, tooSoon.status === 400, tooSoon.data.error)
 
-    for (let i = 1; i < max; i += 1) {
+    const second = await req(`/api/rooms/${code}/join`, { method: 'POST', token: players[1].token })
+    check(`${game} second player joins`, second.status === 200 && second.data.room?.status === 'lobby', second.data.error)
+    const third = await req(`/api/rooms/${code}/join`, { method: 'POST', token: players[2].token })
+    check(`${game} lobby stays open after second player`, third.status === 200 && third.data.room?.status === 'lobby' && third.data.room.players.length === 3, third.data.error)
+
+    for (let i = 3; i < max; i += 1) {
       const joined = await req(`/api/rooms/${code}/join`, { method: 'POST', token: players[i].token })
       check(`${game} join seat ${i + 1}`, joined.status === 200, joined.data.error)
     }
@@ -130,6 +135,9 @@ try {
     for (let i = 0; i < max; i += 1) sockets.push(await connect(players[i].token, code))
     const started = await req(`/api/rooms/${code}/start`, { method: 'POST', token: host.token, body: {} })
     check(`${game} start at max`, started.status === 200 && started.data.room?.status !== 'lobby', started.data.error || started.data.room?.status)
+    await sleep(graceMs + 400)
+    const still = await req(`/api/rooms/${code}`, { token: host.token })
+    check(`${game} stays in play after grace window while players remain`, still.data.room?.status !== 'finished' && still.data.room?.status !== 'result' && still.data.room?.players.every((p) => !p.lost), still.data.room?.status)
 
     if (game !== 'raja-rani') {
       const wrong = await req(`/api/rooms/${code}/action`, {
@@ -166,18 +174,23 @@ try {
 
   guestSocket.disconnect()
   await sleep(200)
-  const during = await req(`/api/rooms/${dropCode}`, { token: dropHost.token })
-  const dropping = during.data.room.players.find((p) => p.userId === dropGuest.user.id)
-  check('disconnect starts grace timer', Boolean(dropping?.graceUntil) && dropping.lost !== true, JSON.stringify(dropping))
-  check('grace timer still in the future', (dropping?.graceUntil || 0) > Date.now() - 50)
+  const early = await req(`/api/rooms/${dropCode}`, { token: dropHost.token })
+  const earlySeat = early.data.room.players.find((p) => p.userId === dropGuest.user.id)
+  check('brief drop while recently seen does not lose immediately', earlySeat?.lost !== true, JSON.stringify(earlySeat))
 
   guestSocket = await connect(dropGuest.token, dropCode)
+  await req(`/api/rooms/${dropCode}`, { token: dropGuest.token })
   await sleep(150)
   const back = await req(`/api/rooms/${dropCode}`, { token: dropHost.token })
   const returned = back.data.room.players.find((p) => p.userId === dropGuest.user.id)
   check('reconnect inside grace stays in match', returned?.lost !== true && !returned?.graceUntil, JSON.stringify(returned))
 
   guestSocket.disconnect()
+  await sleep(8500)
+  const during = await req(`/api/rooms/${dropCode}`, { token: dropHost.token })
+  const dropping = during.data.room.players.find((p) => p.userId === dropGuest.user.id)
+  check('disconnect starts grace timer', Boolean(dropping?.graceUntil) && dropping.lost !== true, JSON.stringify(dropping))
+  check('grace timer still in the future', (dropping?.graceUntil || 0) > Date.now() - 50)
   await sleep(graceMs + 700)
   const expired = await req(`/api/rooms/${dropCode}`, { token: dropHost.token })
   const gone = expired.data.room.players.find((p) => p.userId === dropGuest.user.id)
@@ -213,6 +226,35 @@ try {
   const lobbyLeave = await req(`/api/rooms/${lobby.data.room.code}/leave`, { method: 'POST', token: lobbyGuest.token })
   const lobbyAfter = await req(`/api/rooms/${lobby.data.room.code}`, { token: lobbyHost.token })
   check('lobby leave removes player without a match loss', lobbyLeave.status === 200 && lobbyAfter.data.room.players.length === 1 && lobbyAfter.data.room.status === 'lobby')
+
+  const openHost = await guest('OpenHost')
+  const openA = await guest('OpenA')
+  const openB = await guest('OpenB')
+  const openRoom = await req('/api/rooms', { method: 'POST', token: openHost.token, body: { game: 'hangman' } })
+  await req(`/api/rooms/${openRoom.data.room.code}/join`, { method: 'POST', token: openA.token })
+  const openJoin = await req(`/api/rooms/${openRoom.data.room.code}/join`, { method: 'POST', token: openB.token })
+  check('link join stays open after second player while host remains', openJoin.status === 200 && openJoin.data.room.status === 'lobby' && openJoin.data.room.players.length === 3, openJoin.data.error)
+  const hostLeave = await req(`/api/rooms/${openRoom.data.room.code}/leave`, { method: 'POST', token: openHost.token })
+  const late = await guest('LateFriend')
+  const closedJoin = await req(`/api/rooms/${openRoom.data.room.code}/join`, { method: 'POST', token: late.token })
+  check('host leave closes room to new link joins', hostLeave.status === 200 && closedJoin.status === 400, closedJoin.data.error)
+
+  const liveHost = await guest('LiveHost')
+  const liveGuest = await guest('LiveGuest')
+  const liveRoom = await req('/api/rooms', { method: 'POST', token: liveHost.token, body: { game: 'tic-tac-toe' } })
+  await req(`/api/rooms/${liveRoom.data.room.code}/join`, { method: 'POST', token: liveGuest.token })
+  await req(`/api/rooms/${liveRoom.data.room.code}`, { token: liveHost.token })
+  await req(`/api/rooms/${liveRoom.data.room.code}`, { token: liveGuest.token })
+  const liveStart = await req(`/api/rooms/${liveRoom.data.room.code}/start`, { method: 'POST', token: liveHost.token })
+  check('http players can start without a socket', liveStart.status === 200 && liveStart.data.room.status === 'playing', liveStart.data.error)
+  const until = Date.now() + graceMs + 9000
+  while (Date.now() < until) {
+    await req(`/api/rooms/${liveRoom.data.room.code}`, { token: liveHost.token })
+    await req(`/api/rooms/${liveRoom.data.room.code}`, { token: liveGuest.token })
+    await sleep(700)
+  }
+  const liveAfter = await req(`/api/rooms/${liveRoom.data.room.code}`, { token: liveHost.token })
+  check('polling players stay in the match past the old false forfeit', liveAfter.data.room.status === 'playing' && liveAfter.data.room.players.every((p) => !p.lost), JSON.stringify(liveAfter.data.room.players))
 
   const below = await req('/api/rooms', { method: 'POST', token: lobbyHost.token, body: { game: 'tic-tac-toe' } })
   const belowStart = await req(`/api/rooms/${below.data.room.code}/start`, { method: 'POST', token: lobbyHost.token })

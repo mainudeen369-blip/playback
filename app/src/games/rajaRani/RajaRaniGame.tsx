@@ -89,7 +89,9 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
       authToken = null
     }
     const s = io(api.base || window.location.origin, { transports: ['websocket', 'polling'], auth: { token: authToken } })
-    s.emit('join-room', room.code)
+    const join = () => s.emit('join-room', room.code)
+    s.on('connect', join)
+    if (s.connected) join()
     s.on('room', (next: Room) => applyOnlineRoom(next))
     s.on('points', (payload: { userId: string; points: number }) => {
       if (payload.userId === user?.id) {

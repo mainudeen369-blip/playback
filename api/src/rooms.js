@@ -10,6 +10,7 @@ import {
 } from './db.js'
 import { applyEngine, forfeitEngine, publicEngine, startEngine } from './engines.js'
 import { DISCONNECT_GRACE_MS, isOnlineGame, limitsFor, MATCH_MAX_PLAYERS } from './matchLimits.js'
+import { touchPlayer } from './presence.js'
 
 const ROLE_POINTS = {
   Raja: 1000,
@@ -112,7 +113,11 @@ export function joinRoom(code, userId) {
   const room = getRoomRow(code)
   if (!room) return { error: 'Room not found' }
   const players = getRoomPlayers(room.code)
-  if (players.find((p) => p.user_id === userId)) return { room: getRoom(room.code) }
+  if (players.find((p) => p.user_id === userId)) {
+    touchPlayer(room.code, userId)
+    return { room: getRoom(room.code, userId) }
+  }
+  if (room.status === 'closed') return { error: 'Room closed because the host left' }
   if (room.status !== 'lobby') return { error: 'Game already started' }
   const { max } = limitsFor(room.game)
   if (players.length >= max) return { error: `Room is full (${max} players)` }
@@ -157,9 +162,11 @@ export function getRoom(code, viewerId = null) {
   }
   const room = getRoomRow(code)
   if (!room) return null
-  const limits = limitsFor(room.game)
-  const presence = room.payload?.presence || {}
-  const players = getRoomPlayers(room.code).map((p) => {
+  if (viewerId) touchPlayer(room.code, viewerId)
+  const fresh = getRoomRow(code) || room
+  const limits = limitsFor(fresh.game)
+  const presence = fresh.payload?.presence || {}
+  const players = getRoomPlayers(fresh.code).map((p) => {
     const u = getUserById(p.user_id)
     const seat = presence[p.user_id] || {}
     return {
@@ -171,22 +178,22 @@ export function getRoom(code, viewerId = null) {
       opened: !!p.opened,
       pointsEarned: p.points_earned || 0,
       totalPoints: u?.points || 0,
-      connected: seat.connected !== false && !seat.graceUntil,
+      connected: !seat.graceUntil && (seat.connected !== false || Boolean(seat.lastSeen)),
       lost: !!seat.lost,
       left: !!seat.left,
       graceUntil: seat.graceUntil || null,
       lostReason: seat.reason || null,
     }
   })
-  const payload = { ...(room.payload || {}) }
-  if (room.game !== 'raja-rani') {
-    payload.match = publicEngine(room.game, payload.match, viewerId)
+  const payload = { ...(fresh.payload || {}) }
+  if (fresh.game !== 'raja-rani') {
+    payload.match = publicEngine(fresh.game, payload.match, viewerId)
   }
   return {
-    code: room.code,
-    hostId: room.host_id,
-    game: room.game,
-    status: room.status,
+    code: fresh.code,
+    hostId: fresh.host_id,
+    game: fresh.game,
+    status: fresh.status,
     payload,
     players,
     limits,
@@ -269,6 +276,9 @@ function skipRajaTurn(code) {
 export function forfeitPlayer(code, userId, reason) {
   const row = getRoomRow(code)
   if (!row) return { error: 'Room not found' }
+  if (row.status === 'lobby' || row.status === 'closed' || row.status === 'finished' || row.status === 'result' || row.payload?.matchComplete) {
+    return { room: getRoom(code) }
+  }
   const seat = row.payload?.presence?.[userId]
   if (!seat) return { error: 'Not in this room' }
   if (seat.lost) return { room: getRoom(code) }
@@ -327,8 +337,12 @@ export function leaveRoom(code, userId) {
   if (!row) return { error: 'Room not found' }
   const players = getRoomPlayers(row.code)
   if (!players.some((p) => p.user_id === userId)) return { error: 'Not in this room' }
-  if (row.status === 'finished' || row.status === 'result' || row.payload?.matchComplete) {
+  if (row.status === 'finished' || row.status === 'result' || row.status === 'closed' || row.payload?.matchComplete) {
     return { room: getRoom(row.code), left: true, lobby: false }
+  }
+  if (row.status === 'lobby' && row.host_id === userId) {
+    saveRoomRow({ ...row, status: 'closed' })
+    return { room: getRoom(row.code), left: true, lobby: true, closed: true }
   }
   if (row.status === 'lobby') {
     removeRoomPlayer(row.code, userId)

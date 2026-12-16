@@ -89,7 +89,7 @@ export default function FriendsLobby({
         <div className="rounded-[22px] border border-[#d7c4a4] bg-[#fff9ef] p-4 shadow-sm">
           <p className="font-display text-2xl font-extrabold">Play with friends</p>
           <p className="mt-1 text-sm text-[#594e60]">
-            Pick any game, create a room, share the code, and start when {minPlayers} to {MATCH_MAX_PLAYERS} friends are in.
+            Pick any game, create a room, and share the link. Friends can join until the host starts or leaves. Start with {minPlayers} to {MATCH_MAX_PLAYERS} players.
           </p>
           <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm font-semibold text-[#594e60]">
             <li>Choose a game and create or join</li>
