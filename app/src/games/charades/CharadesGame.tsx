@@ -26,6 +26,7 @@ const WORDS = [
 
 export default function CharadesGame({ onExit }: Props) {
   const [started, setStarted] = useState(false)
+  const [round, setRound] = useState(0)
   const [deck, setDeck] = useState(WORDS)
   const [i, setI] = useState(0)
   const [score, setScore] = useState(0)
@@ -45,6 +46,7 @@ export default function CharadesGame({ onExit }: Props) {
     setTime(lite ? 45 : 60)
     setShowMime(lite)
     setStarted(true)
+    setRound((n) => n + 1)
   }
 
   useEffect(() => {
@@ -66,7 +68,7 @@ export default function CharadesGame({ onExit }: Props) {
   }
 
   return (
-    <GameShell title={showMime ? 'Dum Charades' : 'Charades'} onExit={onExit} points={score}>
+    <GameShell title={showMime ? 'Dum Charades' : 'Charades'} onExit={onExit} points={score} gameId="charades" clockOn={started} finished={over} score={score} round={round}>
       {!started ? (
         <div className="space-y-3 pt-3">
           <p className="text-sm font-bold">Pass the phone. Act the word. Do not say it. Only the actor sees the screen.</p>

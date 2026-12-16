@@ -1,4 +1,8 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useAuth } from '../auth/AuthContext'
+import Leaderboard from '../components/Leaderboard'
+import { listBoard, recordBoard, type BoardBetter, type BoardEntry } from '../lib/leaderboard'
+import { useMatchClock } from './shared/clock'
 
 type Props = {
   title: string
@@ -6,26 +10,87 @@ type Props = {
   points?: number
   pointsLabel?: string
   children: ReactNode
+  gameId?: string
+  clockOn?: boolean
+  finished?: boolean
+  score?: number
+  better?: BoardBetter
+  round?: number
 }
 
-export default function GameShell({ title, onExit, points, pointsLabel = 'pts', children }: Props) {
+export default function GameShell({
+  title,
+  onExit,
+  points,
+  pointsLabel = 'pts',
+  children,
+  gameId,
+  clockOn = false,
+  finished = false,
+  score = 0,
+  better = 'high',
+  round = 0,
+}: Props) {
+  const { user } = useAuth()
+  const seconds = useMatchClock(Boolean(gameId) && clockOn, finished, round)
+  const [rows, setRows] = useState<BoardEntry[]>(() => (gameId ? listBoard(gameId, better) : []))
+  const savedRound = useRef<number | null>(null)
+
+  useEffect(() => {
+    savedRound.current = null
+    if (gameId) setRows(listBoard(gameId, better))
+  }, [gameId, better, round])
+
+  useEffect(() => {
+    if (!gameId || !finished || savedRound.current === round) return
+    savedRound.current = round
+    setRows(
+      recordBoard(
+        gameId,
+        {
+          name: user?.displayName || 'Player',
+          seconds: Math.max(1, seconds),
+          score,
+        },
+        better,
+      ),
+    )
+  }, [finished, gameId, round, score, better, seconds, user?.displayName])
+
+  const playArea = gameId ? (
+    <div className="md:grid md:grid-cols-[minmax(0,1fr)_240px] md:items-start md:gap-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-8">
+      <div className="min-w-0">{children}</div>
+      <aside className="mt-5 space-y-3 md:mt-0">
+        <div className="rounded-[18px] border border-[#e5d8c5] bg-white px-3 py-2 text-center">
+          <p className="text-[11px] font-extrabold tracking-[0.14em] text-[#913a22] uppercase">This round</p>
+          <p className="font-display text-2xl font-extrabold">{clockOn || finished ? `${Math.max(seconds, finished ? seconds : 0)}s` : '—'}</p>
+          {finished ? <p className="text-xs font-bold text-[#594e60]">Solved in {Math.max(1, seconds)} seconds</p> : null}
+        </div>
+        <Leaderboard gameId={gameId} better={better} rows={rows} />
+      </aside>
+    </div>
+  ) : (
+    children
+  )
+
   return (
-    <div className="flex min-h-dvh justify-center bg-[#e8dcc8] sm:items-center sm:p-6">
-      <div className="relative flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#fff6e6_0%,#f4e6cf_55%,#ead7bc_100%)] text-[#211e37] sm:h-[min(860px,calc(100dvh-48px))] sm:rounded-[30px] sm:shadow-[0_24px_80px_#35263b33] sm:ring-1 sm:ring-[#211e3714]">
-        <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
+    <div className="flex min-h-dvh justify-center bg-[#e8dcc8] sm:items-center sm:p-6 md:items-stretch md:p-6 lg:p-8">
+      <div className="relative flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#fff6e6_0%,#f4e6cf_55%,#ead7bc_100%)] text-[#211e37] sm:h-[min(860px,calc(100dvh-48px))] sm:rounded-[30px] sm:shadow-[0_24px_80px_#35263b33] sm:ring-1 sm:ring-[#211e3714] md:h-auto md:min-h-[calc(100dvh-3rem)] md:max-w-6xl md:overflow-visible md:rounded-[24px]">
+        <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 md:px-8 md:pt-6">
           <button type="button" onClick={onExit} className="rounded-full bg-[#211e37]/08 px-3 py-2 text-sm font-extrabold">
             ← Home
           </button>
           <div className="text-center">
             <p className="text-[11px] font-extrabold tracking-[0.16em] text-[#913a22] uppercase">Playback</p>
-            <h1 className="font-display text-xl font-extrabold tracking-tight">{title}</h1>
+            <h1 className="font-display text-xl font-extrabold tracking-tight md:text-3xl">{title}</h1>
           </div>
           <div className="min-w-[72px] text-right text-xs font-extrabold text-[#c2410c]">
+            {clockOn || finished ? <div>{Math.max(seconds, 0)}s</div> : null}
             {points != null ? `${points} ${pointsLabel}` : ''}
           </div>
         </header>
-        <main className="relative min-h-0 flex-1 overflow-y-auto px-4 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {children}
+        <main className="relative min-h-0 flex-1 overflow-y-auto px-4 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:overflow-visible md:px-8 md:pb-8">
+          {playArea}
         </main>
       </div>
     </div>

@@ -68,6 +68,7 @@ export default function ConnectFourGame({ onExit }: Props) {
   const [mode, setMode] = useState<PlayMode>('computer')
   const [names, setNames] = useState<[string, string]>(['You', 'Computer'])
   const [started, setStarted] = useState(false)
+  const [round, setRound] = useState(0)
   const [board, setBoard] = useState<Cell[][]>(empty)
   const [turn, setTurn] = useState<1 | 2>(1)
   const full = validCols(board).length === 0
@@ -77,6 +78,7 @@ export default function ConnectFourGame({ onExit }: Props) {
     unlockAudio()
     play('deal')
     setStarted(true)
+    setRound((n) => n + 1)
     setBoard(empty())
     setTurn(1)
   }
@@ -111,7 +113,7 @@ export default function ConnectFourGame({ onExit }: Props) {
   const colors = ['#fff', '#c2410c', '#006A61']
 
   return (
-    <GameShell title="Four in a Row" onExit={onExit}>
+    <GameShell title="Four in a Row" onExit={onExit} gameId="connect-four" clockOn={started} finished={started && winner != null} score={winner === 1 ? 1 : 0} round={round}>
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (
@@ -119,7 +121,7 @@ export default function ConnectFourGame({ onExit }: Props) {
           <p className="text-center text-sm font-bold">
             {winner == null ? `${turn === 1 ? names[0] : names[1]} drops a disc` : 'Round over'}
           </p>
-          <div className="mt-3 grid grid-cols-7 gap-1">
+          <div className="mx-auto mt-3 grid max-w-[360px] grid-cols-7 gap-1 md:max-w-[460px] lg:max-w-[520px] lg:gap-2">
             {Array.from({ length: COLS }, (_, c) => (
               <button key={c} type="button" onClick={() => playCol(c)} className="rounded-lg bg-[#211e37]/10 py-1 text-xs font-extrabold">
                 ↓

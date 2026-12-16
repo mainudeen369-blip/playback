@@ -14,6 +14,7 @@ export default function LagoriGame({ onExit }: Props) {
   const [ballLane, setBallLane] = useState(0)
   const [msg, setMsg] = useState('Hit throw when the power sits in the middle band.')
   const [score, setScore] = useState(0)
+  const [round, setRound] = useState(0)
 
   function reset() {
     unlockAudio()
@@ -24,6 +25,7 @@ export default function LagoriGame({ onExit }: Props) {
     setTime(8)
     setLane(1)
     setScore(0)
+    setRound((n) => n + 1)
     setMsg('Hit throw when the power sits in the middle band.')
   }
 
@@ -107,7 +109,7 @@ export default function LagoriGame({ onExit }: Props) {
   }, [lane, ballLane, phase, time])
 
   return (
-    <GameShell title="Lagori" onExit={onExit} points={score}>
+    <GameShell title="Lagori" onExit={onExit} points={score} gameId="lagori" clockOn finished={phase === 'done'} score={score} round={round}>
       <div className="pt-3 text-center">
         <p className="text-sm font-bold">{msg}</p>
         {phase === 'throw' && (

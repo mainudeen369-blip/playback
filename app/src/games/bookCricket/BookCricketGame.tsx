@@ -21,6 +21,7 @@ export default function BookCricketGame({ onExit }: Props) {
   const [runs, setRuns] = useState<number | null>(null)
   const [flipping, setFlipping] = useState(false)
   const [winner, setWinner] = useState<string | null>(null)
+  const [round, setRound] = useState(0)
 
   function start() {
     unlockAudio()
@@ -32,6 +33,7 @@ export default function BookCricketGame({ onExit }: Props) {
     setPage(null)
     setRuns(null)
     setWinner(null)
+    setRound((n) => n + 1)
     setPhase('play')
   }
 
@@ -80,7 +82,7 @@ export default function BookCricketGame({ onExit }: Props) {
   }
 
   return (
-    <GameShell title="Book Cricket" onExit={onExit}>
+    <GameShell title="Book Cricket" onExit={onExit} gameId="book-cricket" clockOn={phase !== 'setup'} finished={phase === 'match-end'} score={scores[0]} round={round}>
       <section className="space-y-4 pt-2">
         {phase === 'setup' && (
           <>

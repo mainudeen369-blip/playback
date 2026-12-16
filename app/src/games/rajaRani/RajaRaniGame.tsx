@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import { api, type Room } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
+import Leaderboard from '../../components/Leaderboard'
 import PointsPopup from '../../components/PointsPopup'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { roleHint, roleLabel } from '../../i18n/translations'
+import { listBoard, recordBoard, type BoardEntry } from '../../lib/leaderboard'
 import { copyRoomLink, roomJoinUrl, shareRoomInvite } from '../../lib/roomLink'
 import { play, unlockAudio } from '../../lib/sound'
+import { useMatchClock } from '../shared/clock'
 import { dealPlayers, findByRole } from './logic'
 import PaperChit from './PaperChit'
 import type { Phase, Player, Role } from './types'
@@ -38,6 +41,25 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
   const turnPlayer = players[turnIndex]
   const sipahi = useMemo(() => findByRole(players, 'Sipahi'), [players])
   const chor = useMemo(() => findByRole(players, 'Chor'), [players])
+  const playing = mode !== 'menu' && phase !== 'lobby'
+  const matchRound = mode === 'online' ? (room?.payload.round ?? 1) + (phase === 'lobby' ? 0 : 0) : localRound
+  const seconds = useMatchClock(playing, phase === 'result', matchRound)
+  const [boardRows, setBoardRows] = useState<BoardEntry[]>(() => listBoard('raja-rani'))
+  const savedRound = useRef<string>('')
+
+  useEffect(() => {
+    if (phase !== 'result') return
+    const key = `${mode}-${matchRound}-${room?.code ?? 'local'}`
+    if (savedRound.current === key) return
+    savedRound.current = key
+    setBoardRows(
+      recordBoard('raja-rani', {
+        name: user?.displayName || 'Player',
+        seconds: Math.max(1, seconds),
+        score: caught ? 1 : 0,
+      }),
+    )
+  }, [phase, matchRound, mode, room?.code, seconds, caught, user?.displayName])
 
   useEffect(() => {
     if (initialRoom) {
@@ -269,9 +291,9 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
       : false
 
   return (
-    <div className="flex min-h-dvh justify-center bg-[#e8dcc8] sm:items-center sm:p-6">
+    <div className="flex min-h-dvh justify-center bg-[#e8dcc8] sm:items-center sm:p-6 md:items-stretch md:p-6 lg:p-8">
       <PointsPopup points={popupPoints} label={t('plusPoints')} />
-      <div className="relative flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#fff6e6_0%,#f4e6cf_55%,#ead7bc_100%)] text-[#211e37] sm:h-[min(860px,calc(100dvh-48px))] sm:rounded-[30px] sm:shadow-[0_24px_80px_#35263b33] sm:ring-1 sm:ring-[#211e3714]">
+      <div className="relative flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#fff6e6_0%,#f4e6cf_55%,#ead7bc_100%)] text-[#211e37] sm:h-[min(860px,calc(100dvh-48px))] sm:rounded-[30px] sm:shadow-[0_24px_80px_#35263b33] sm:ring-1 sm:ring-[#211e3714] md:h-auto md:min-h-[calc(100dvh-3rem)] md:max-w-6xl md:overflow-visible md:rounded-[24px]">
         <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
           <button type="button" onClick={onExit} className="rounded-full bg-[#211e37]/08 px-3 py-2 text-sm font-extrabold">
             ← {t('lobby')}
@@ -281,11 +303,20 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
             <h1 className="font-display text-xl font-extrabold tracking-tight">Raja Rani</h1>
           </div>
           <div className="min-w-[72px] text-right text-xs font-extrabold text-[#c2410c]">
+            {playing || phase === 'result' ? <div>{seconds}s</div> : null}
             {user?.points ?? 0} {t('points')}
           </div>
         </header>
 
-        <main className="relative min-h-0 flex-1 overflow-y-auto px-4 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <main className="relative min-h-0 flex-1 overflow-y-auto px-4 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:px-8 md:pb-8">
+          {mode !== 'menu' ? (
+            <div className="mb-3 space-y-3 lg:mb-5">
+              {playing || phase === 'result' ? (
+                <p className="text-center text-xs font-extrabold text-[#c2410c]">This round · {seconds}s</p>
+              ) : null}
+              <Leaderboard gameId="raja-rani" rows={boardRows} />
+            </div>
+          ) : null}
           {mode === 'menu' && (
             <section className="space-y-3 pt-2">
               <div className="rounded-[22px] border border-[#d7c4a4] bg-[#fff9ef] p-4 shadow-sm">

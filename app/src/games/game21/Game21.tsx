@@ -16,6 +16,7 @@ export default function Game21({ onExit }: Props) {
   const [mode, setMode] = useState<PlayMode>('computer')
   const [names, setNames] = useState<[string, string]>(['You', 'Computer'])
   const [started, setStarted] = useState(false)
+  const [round, setRound] = useState(0)
   const [count, setCount] = useState(0)
   const [turn, setTurn] = useState(0)
   const [log, setLog] = useState('Count 1, 2, or 3. Whoever says 21 loses.')
@@ -26,6 +27,7 @@ export default function Game21({ onExit }: Props) {
     unlockAudio()
     play('deal')
     setStarted(true)
+    setRound((n) => n + 1)
     setCount(0)
     setTurn(0)
     setLog('Count 1, 2, or 3. Whoever says 21 loses.')
@@ -54,7 +56,7 @@ export default function Game21({ onExit }: Props) {
   }, [started, mode, turn, over, count])
 
   return (
-    <GameShell title="Last number 21" onExit={onExit} points={count}>
+    <GameShell title="Last number 21" onExit={onExit} points={count} gameId="game-21" clockOn={started} finished={started && over} score={over && turn !== 0 ? 1 : 0} round={round}>
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (

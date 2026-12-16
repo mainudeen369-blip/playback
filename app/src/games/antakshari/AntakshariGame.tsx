@@ -23,6 +23,7 @@ export default function AntakshariGame({ onExit }: Props) {
   const [mode, setMode] = useState<PlayMode>('computer')
   const [names, setNames] = useState<[string, string]>(['You', 'Computer'])
   const [started, setStarted] = useState(false)
+  const [round, setRound] = useState(0)
   const [used, setUsed] = useState<string[]>([])
   const [turn, setTurn] = useState(0)
   const [need, setNeed] = useState('a')
@@ -35,6 +36,7 @@ export default function AntakshariGame({ onExit }: Props) {
     unlockAudio()
     play('deal')
     setStarted(true)
+    setRound((n) => n + 1)
     setUsed([])
     setTurn(0)
     setNeed('a')
@@ -90,7 +92,7 @@ export default function AntakshariGame({ onExit }: Props) {
   }, [started, mode, turn, need, used, loser])
 
   return (
-    <GameShell title="Antakshari" onExit={onExit} points={score[0]}>
+    <GameShell title="Antakshari" onExit={onExit} points={score[0]} gameId="antakshari" clockOn={started} finished={started && loser != null} score={score[0]} round={round}>
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (

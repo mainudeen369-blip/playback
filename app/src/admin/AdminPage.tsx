@@ -33,8 +33,8 @@ export default function AdminPage({ onExit }: { onExit: () => void }) {
   }
 
   return (
-    <div className="flex min-h-dvh justify-center bg-[#e8dcc8] p-4 sm:items-center">
-      <div className="h-dvh w-full max-w-lg overflow-y-auto rounded-[28px] border border-[#d7c4a4] bg-[#fff9ef] p-5 sm:h-[min(860px,calc(100dvh-48px))]">
+    <div className="flex min-h-dvh justify-center bg-[#e8dcc8] p-4 sm:items-center md:items-stretch md:p-6 lg:p-8">
+      <div className="h-dvh w-full max-w-lg overflow-y-auto rounded-[28px] border border-[#d7c4a4] bg-[#fff9ef] p-5 sm:h-[min(860px,calc(100dvh-48px))] md:h-auto md:min-h-[calc(100dvh-3rem)] md:max-w-4xl">
         <div className="flex items-center justify-between gap-3">
           <button type="button" onClick={onExit} className="rounded-full bg-[#211e37]/08 px-3 py-2 text-sm font-extrabold">
             ← {t('lobby')}

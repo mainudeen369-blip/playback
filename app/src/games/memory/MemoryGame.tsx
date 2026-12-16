@@ -20,6 +20,7 @@ export default function MemoryGame({ onExit }: Props) {
   const [cards, setCards] = useState<Card[]>(deal)
   const [lock, setLock] = useState(false)
   const [moves, setMoves] = useState(0)
+  const [round, setRound] = useState(0)
   const [flipped, setFlipped] = useState<number[]>([])
   const won = cards.every((c) => c.gone)
 
@@ -30,6 +31,7 @@ export default function MemoryGame({ onExit }: Props) {
     setFlipped([])
     setMoves(0)
     setLock(false)
+    setRound((n) => n + 1)
   }
 
   function tap(index: number) {
@@ -69,10 +71,10 @@ export default function MemoryGame({ onExit }: Props) {
   }, [won, moves])
 
   return (
-    <GameShell title="Memory" onExit={onExit} points={moves} pointsLabel="moves">
+    <GameShell title="Memory" onExit={onExit} points={moves} pointsLabel="moves" gameId="memory" clockOn finished={won && moves > 0} score={moves} better="low" round={round}>
       <div className="pt-3">
         <p className="text-center text-sm font-bold">Find every pair. {won ? 'Board cleared!' : `${moves} ${moves === 1 ? 'move' : 'moves'}`}</p>
-        <div className="mt-4 grid grid-cols-4 gap-2">
+        <div className="mx-auto mt-4 grid max-w-[360px] grid-cols-4 gap-2 md:max-w-[440px] lg:max-w-[480px] lg:gap-3">
           {cards.map((card, i) => (
             <button
               key={card.id}

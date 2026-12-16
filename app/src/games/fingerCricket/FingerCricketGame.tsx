@@ -26,6 +26,7 @@ export default function FingerCricketGame({ onExit }: Props) {
   const [bowlPick, setBowlPick] = useState<number | null>(null)
   const [lastMsg, setLastMsg] = useState('')
   const [winner, setWinner] = useState<string | null>(null)
+  const [round, setRound] = useState(0)
   const [burst, setBurst] = useState<{ key: number; kind: 'win' | 'score' | 'out' } | null>(null)
   const [shake, setShake] = useState(false)
 
@@ -50,6 +51,7 @@ export default function FingerCricketGame({ onExit }: Props) {
     setBatPick(null)
     setBowlPick(null)
     setWinner(null)
+    setRound((n) => n + 1)
     setBurst(null)
     setLastMsg(`${names[0]} bats first · ${wicketsAllowed} wicket(s)${oversLimit ? ` · ${oversLimit} over(s)` : ''}`)
     setPhase('pick-bat')
@@ -162,7 +164,7 @@ export default function FingerCricketGame({ onExit }: Props) {
   }
 
   return (
-    <GameShell title="Finger Cricket" onExit={onExit}>
+    <GameShell title="Finger Cricket" onExit={onExit} gameId="finger-cricket" clockOn={phase !== 'setup'} finished={phase === 'match-end'} score={scores[0]} round={round}>
       <section className={`relative space-y-4 pt-2 ${shake ? 'screen-shake' : ''}`}>
         <BurstFX trigger={burst?.key ?? null} kind={burst?.kind ?? 'spark'} />
         {phase === 'setup' && (

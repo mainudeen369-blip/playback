@@ -10,6 +10,7 @@ export default function HopscotchGame({ onExit }: Props) {
   const [step, setStep] = useState(0)
   const [lives, setLives] = useState(3)
   const [score, setScore] = useState(0)
+  const [round, setRound] = useState(0)
   const [msg, setMsg] = useState('Tap the next chalk square in order. One foot only.')
   const done = lives <= 0 || step >= COURSE.length
 
@@ -19,6 +20,7 @@ export default function HopscotchGame({ onExit }: Props) {
     setStep(0)
     setLives(3)
     setScore(0)
+    setRound((n) => n + 1)
     setMsg('Tap the next chalk square in order. One foot only.')
   }
 
@@ -41,7 +43,7 @@ export default function HopscotchGame({ onExit }: Props) {
   }
 
   return (
-    <GameShell title="Hopscotch" onExit={onExit} points={score}>
+    <GameShell title="Hopscotch" onExit={onExit} points={score} gameId="hopscotch" clockOn finished={done} score={score} round={round}>
       <div className="pt-3 text-center">
         <p className="text-sm font-bold">{msg}</p>
         <p className="text-xs font-extrabold text-[#913a22]">Lives {Math.max(lives, 0)} · next {COURSE[Math.min(step, COURSE.length - 1)]}</p>

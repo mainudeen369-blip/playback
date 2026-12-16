@@ -1,125 +1,184 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
+import Dice, { useDiceRoll } from '../shared/Dice'
 import { ModeSetup, ResultBanner, type PlayMode } from '../shared/kit'
+import BoardArt from './BoardArt'
+import { JUMPS, cellAt, tokenPos } from './path'
 
 type Props = { onExit: () => void }
 
-const JUMPS: Record<number, number> = {
-  4: 14,
-  9: 31,
-  20: 38,
-  28: 84,
-  40: 59,
-  51: 67,
-  63: 81,
-  71: 91,
-  17: 7,
-  54: 34,
-  62: 19,
-  64: 60,
-  87: 24,
-  93: 73,
-  95: 75,
-  99: 78,
-}
-
-function cellAt(n: number) {
-  const i = n - 1
-  const rowFromBottom = Math.floor(i / 10)
-  const col = rowFromBottom % 2 === 0 ? i % 10 : 9 - (i % 10)
-  const row = 9 - rowFromBottom
-  return { row, col }
+function wait(ms: number) {
+  return new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 }
 
 export default function SnakesLaddersGame({ onExit }: Props) {
   const [mode, setMode] = useState<PlayMode>('computer')
   const [names, setNames] = useState<[string, string]>(['You', 'Computer'])
   const [started, setStarted] = useState(false)
+  const [round, setRound] = useState(0)
   const [pos, setPos] = useState([0, 0])
+  const [shown, setShown] = useState([0, 0])
   const [turn, setTurn] = useState(0)
-  const [dice, setDice] = useState<number | null>(null)
+  const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('Roll a 1–6. Exact 100 wins.')
+  const diceRoll = useDiceRoll()
+  const live = useRef({ pos, turn, names, mode, busy })
+  live.current = { pos, turn, names, mode, busy }
   const winner = pos[0] === 100 ? 0 : pos[1] === 100 ? 1 : null
 
   function start() {
     unlockAudio()
     play('deal')
+    diceRoll.reset()
     setStarted(true)
+    setRound((n) => n + 1)
     setPos([0, 0])
+    setShown([0, 0])
     setTurn(0)
-    setDice(null)
+    setBusy(false)
     setMsg('Roll a 1–6. Exact 100 wins.')
   }
 
-  function roll() {
-    if (!started || winner != null) return
-    unlockAudio()
-    const n = 1 + Math.floor(Math.random() * 6)
-    play('tick')
-    setDice(n)
-    const raw = pos[turn] + n
-    if (raw > 100) {
-      setMsg(`${names[turn]} rolled ${n}. Need exact ${100 - pos[turn]}.`)
-      setTurn(1 - turn)
+  async function walk(who: number, from: number, to: number) {
+    if (from === to) {
+      setShown((prev) => {
+        const next = [...prev]
+        next[who] = to
+        return next
+      })
       return
     }
+    const step = to > from ? 1 : -1
+    for (let n = from + step; step > 0 ? n <= to : n >= to; n += step) {
+      await wait(90)
+      setShown((prev) => {
+        const next = [...prev]
+        next[who] = n
+        return next
+      })
+    }
+  }
+
+  async function finishRoll(n: number) {
+    const who = live.current.turn
+    const labels = live.current.names
+    const current = live.current.pos
+    const raw = current[who] + n
+    if (raw > 100) {
+      setMsg(`${labels[who]} rolled ${n}. Need exact ${100 - current[who]}.`)
+      setTurn(1 - who)
+      setBusy(false)
+      return
+    }
+    await walk(who, current[who], raw)
     const landed = JUMPS[raw] ?? raw
-    const next = [...pos]
-    next[turn] = landed
+    if (landed !== raw) {
+      await wait(180)
+      await walk(who, raw, landed)
+    }
+    const next = [...current]
+    next[who] = landed
     setPos(next)
+    setShown(next)
     if (landed > raw) {
       play('score')
-      setMsg(`${names[turn]} rolled ${n}, climbed ${raw} → ${landed}`)
+      setMsg(`${labels[who]} rolled ${n}, climbed ${raw} → ${landed}`)
     } else if (landed < raw) {
       play('out')
-      setMsg(`${names[turn]} rolled ${n}, snake ${raw} → ${landed}`)
+      setMsg(`${labels[who]} rolled ${n}, snake ${raw} → ${landed}`)
     } else {
-      setMsg(`${names[turn]} rolled ${n}, now on ${landed}`)
+      setMsg(`${labels[who]} rolled ${n}, now on ${landed}`)
     }
     if (landed === 100) {
       play('win')
+      setBusy(false)
       return
     }
-    setTurn(1 - turn)
+    setTurn(1 - who)
+    setBusy(false)
+  }
+
+  function roll() {
+    if (!started || winner != null || busy || diceRoll.rolling) return
+    unlockAudio()
+    play('tick')
+    setBusy(true)
+    diceRoll.spin((n) => {
+      void finishRoll(n)
+    })
   }
 
   useEffect(() => {
-    if (!started || mode !== 'computer' || turn !== 1 || winner != null) return
-    const t = window.setTimeout(() => roll(), 520)
+    if (!started || mode !== 'computer' || turn !== 1 || winner != null || busy) return
+    const t = window.setTimeout(() => roll(), 480)
     return () => window.clearTimeout(t)
-  }, [started, mode, turn, winner, pos])
+  }, [started, mode, turn, winner, busy, pos])
 
   return (
-    <GameShell title="Snakes & Ladders" onExit={onExit}>
+    <GameShell
+      title="Snakes & Ladders"
+      onExit={onExit}
+      points={pos[0]}
+      pointsLabel="sq"
+      gameId="snakes-ladders"
+      clockOn={started}
+      finished={winner != null}
+      score={winner === 0 ? 1 : 0}
+      round={round}
+    >
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (
         <div className="pt-2">
           <p className="text-center text-sm font-bold">{msg}</p>
           <p className="text-center text-xs font-extrabold text-[#913a22]">
-            {names[0]} {pos[0]} · {names[1]} {pos[1]} {dice != null ? `· last roll ${dice}` : ''}
+            {names[0]} {pos[0]} · {names[1]} {pos[1]}
           </p>
-          <div className="relative mx-auto mt-3 grid aspect-square max-w-[320px] grid-cols-10 grid-rows-10 gap-px rounded-xl bg-ink/20 p-1">
-            {Array.from({ length: 100 }, (_, i) => {
-              const n = i + 1
-              const { row, col } = cellAt(n)
-              const jump = JUMPS[n]
+          <div className="mt-3 flex justify-center">
+            <Dice value={diceRoll.face} rolling={diceRoll.rolling} />
+          </div>
+          <div className="relative mx-auto mt-3 aspect-square w-full max-w-[340px] overflow-hidden rounded-xl bg-[#fff4de] p-1 ring-1 ring-ink/15 md:max-w-[480px] lg:max-w-[560px]">
+            <div className="grid h-full grid-cols-10 grid-rows-10 gap-px">
+              {Array.from({ length: 100 }, (_, i) => {
+                const n = i + 1
+                const { row, col } = cellAt(n)
+                const jump = JUMPS[n]
+                return (
+                  <div
+                    key={n}
+                    style={{ gridRow: row + 1, gridColumn: col + 1 }}
+                    className={`grid place-items-center text-[8px] font-extrabold lg:text-[11px] ${jump ? (jump > n ? 'bg-[#d9f2ea]' : 'bg-[#ffd8d2]') : 'bg-[#fffaf1]'}`}
+                  >
+                    {n}
+                  </div>
+                )
+              })}
+            </div>
+            <BoardArt />
+            {shown.map((square, slot) => {
+              const spot = tokenPos(square, slot)
               return (
-                <div
-                  key={n}
-                  style={{ gridRow: row + 1, gridColumn: col + 1 }}
-                  className={`relative grid place-items-center text-[8px] font-extrabold ${jump ? (jump > n ? 'bg-[#d9f2ea]' : 'bg-[#ffd8d2]') : 'bg-[#fffaf1]'}`}
-                >
-                  {n}
-                  {pos[0] === n && <span className="absolute top-0 left-0 size-2 rounded-full bg-[#c2410c]" />}
-                  {pos[1] === n && <span className="absolute right-0 bottom-0 size-2 rounded-full bg-[#006A61]" />}
-                </div>
+                <span
+                  key={slot}
+                  className="board-token absolute z-10 size-3.5 rounded-full ring-2 ring-white lg:size-5"
+                  style={{
+                    left: spot.left,
+                    top: spot.top,
+                    background: slot === 0 ? '#c2410c' : '#006A61',
+                  }}
+                />
               )
             })}
           </div>
+          <p className="mt-2 text-center text-[11px] font-bold text-[#594e60]">Ladders climb. Snakes slide down.</p>
           {winner == null && (mode === 'friend' || turn === 0) && (
-            <button type="button" onClick={roll} className="mt-4 w-full rounded-2xl bg-[#c2410c] py-3 text-sm font-extrabold text-white">
+            <button
+              type="button"
+              onClick={roll}
+              disabled={busy || diceRoll.rolling}
+              className="mt-4 w-full rounded-2xl bg-[#c2410c] py-3 text-sm font-extrabold text-white disabled:opacity-40"
+            >
               Roll dice
             </button>
           )}

@@ -261,3 +261,19 @@
 .card-invite:hover {
   animation: card-invite 0.6s ease;
 }
+
+@keyframes dice-tumble {
+  0% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(18deg) scale(1.08); }
+  50% { transform: rotate(-16deg) scale(0.94); }
+  75% { transform: rotate(12deg) scale(1.05); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+.dice-rolling {
+  animation: dice-tumble 0.16s linear infinite;
+}
+
+.board-token {
+  transition: left 0.16s linear, top 0.16s linear, transform 0.16s ease;
+}

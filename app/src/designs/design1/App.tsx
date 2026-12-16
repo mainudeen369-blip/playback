@@ -205,10 +205,10 @@ export default function App({
     if (pick === target) setDone(true)
   }
 
-  return <div className="flex min-h-dvh justify-center bg-[#e9dfcf] sm:items-center sm:bg-[radial-gradient(ellipse_at_50%_38%,#faf1de_0%,#e9ddcc_68%,#e2d4c4_100%)] sm:p-6">
-    <div className="relative flex h-dvh w-full max-w-[393px] flex-col overflow-hidden bg-cream text-ink sm:h-[min(852px,calc(100dvh-48px))] sm:rounded-[34px] sm:ring-1 sm:ring-[#26213a]/10 sm:shadow-[0_24px_90px_#35263b22,0_4px_16px_#35263b14]">
-      <main ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {tab === 'Home' ? <div className="space-y-[13px] px-4 pb-5 pt-1">
+  return <div className="flex min-h-dvh justify-center bg-[#e9dfcf] sm:items-center sm:bg-[radial-gradient(ellipse_at_50%_38%,#faf1de_0%,#e9ddcc_68%,#e2d4c4_100%)] sm:p-6 md:items-stretch md:bg-[#f4eadb] md:p-0">
+    <div className="relative flex h-dvh w-full max-w-[393px] flex-col overflow-hidden bg-cream text-ink sm:h-[min(852px,calc(100dvh-48px))] sm:rounded-[34px] sm:ring-1 sm:ring-[#26213a]/10 sm:shadow-[0_24px_90px_#35263b22,0_4px_16px_#35263b14] md:mx-auto md:h-auto md:min-h-dvh md:max-w-6xl md:overflow-visible md:rounded-none md:shadow-none md:ring-0">
+      <main ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:overflow-visible">
+        {tab === 'Home' ? <div className="space-y-[13px] px-4 pb-5 pt-1 md:space-y-6 md:px-8 md:pt-6">
           {sessionBar ? <div className="mb-1">{sessionBar}</div> : null}
           <CuriosityBanner />
           <header className="flex min-h-[53px] items-center justify-between gap-3">
@@ -236,7 +236,7 @@ export default function App({
 
           <section aria-label="Featured Games">
             <SectionTitle title="Featured Games" action={<button type="button" onClick={() => go('Games')} className="flex min-h-11 items-center gap-1 rounded-md pl-2 text-sm font-extrabold text-[#913a22]">View all <Icon name="right" size={15}/></button>}/>
-            <div className="grid grid-cols-2 gap-2.5">{FEATURED.map(game => <GameCard key={game.name} game={game} onClick={() => open({type: 'game', game})}/>)}</div>
+            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-4 lg:grid-cols-4">{FEATURED.map(game => <GameCard key={game.name} game={game} onClick={() => open({type: 'game', game})}/>)}</div>
           </section>
 
           <section aria-label="Game Categories">
@@ -261,12 +261,12 @@ export default function App({
               <span className="flex-1"><span className="block font-display text-xl font-extrabold tracking-[-0.055em]">Daily Challenge</span><span className="text-sm font-semibold">{done ? 'Challenge complete!' : 'Read the bowler’s next move.'}</span></span><Icon name="chevron" size={19}/>
             </button>
           </section>
-        </div> : <div className="space-y-4 px-4 py-4">
+        </div> : <div className="space-y-4 px-4 py-4 md:px-8 md:py-6">
           {sessionBar ? <div>{sessionBar}</div> : null}
           <header><p className="text-sm font-extrabold tracking-[0.12em] text-[#913a22]">PLAYBACK</p><h1 className="font-display text-4xl font-extrabold tracking-[-0.07em]">{tab}</h1></header>
           {tab === 'Games' && <>
             <div aria-label="Filter games" className="flex flex-wrap gap-2">{['All', ...categories.map(category => category.name)].map(name => <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)} className={`min-h-11 rounded-full border border-ink px-3 text-sm font-extrabold ${filter === name ? 'bg-ink text-cream' : 'bg-[#fff9ee]'}`}>{name}</button>)}</div>
-            <div className="grid grid-cols-2 gap-2.5">{games.filter(game => filter === 'All' || game.category === filter).map(game => <GameCard key={game.name} game={game} onClick={() => open({type: 'game', game})}/>)}</div>
+            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-4 lg:grid-cols-4">{games.filter(game => filter === 'All' || game.category === filter).map(game => <GameCard key={game.name} game={game} onClick={() => open({type: 'game', game})}/>)}</div>
           </>}
           {tab === 'Friends' && (
             <section className="space-y-3 rounded-[20px] bg-[#f5ead8] p-4">
@@ -286,16 +286,16 @@ export default function App({
         </div>}
       </main>
 
-      <footer className="z-10 shrink-0 border-t border-[#e9ddcb] bg-[#fff9ef] px-3 pt-1 shadow-[0_-5px_20px_#392b2210]">
-        <nav aria-label="Main navigation" className="grid grid-cols-4 gap-1">
+      <footer className="z-10 shrink-0 border-t border-[#e9ddcb] bg-[#fff9ef] px-3 pt-1 shadow-[0_-5px_20px_#392b2210] md:px-8">
+        <nav aria-label="Main navigation" className="grid grid-cols-4 gap-1 md:mx-auto md:max-w-xl">
           {(['Home', 'Games', 'Friends', 'Profile'] as const).map(item => <button type="button" key={item} aria-current={tab === item ? 'page' : undefined} onClick={() => go(item)} className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl text-sm leading-tight font-extrabold ${tab === item ? 'text-[#85371f]' : 'text-[#50495c]'}`}>
             <span className={`grid h-6 w-11 place-items-center rounded-full ${tab === item ? 'bg-[#ffddc3]' : ''}`}><Icon name={item.toLowerCase()} size={18}/></span>{item}
           </button>)}
         </nav>
-        <div aria-hidden="true" className="mx-auto my-[5px] h-1 w-[104px] rounded-full bg-ink"/>
+        <div aria-hidden="true" className="mx-auto my-[5px] h-1 w-[104px] rounded-full bg-ink md:hidden"/>
       </footer>
 
-      <dialog ref={dialog} onCancel={event => { event.preventDefault(); close() }} onClick={event => { if (event.target === dialog.current) close() }} aria-labelledby="panel-title" className="fixed inset-0 m-auto max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-[360px] overflow-y-auto rounded-[22px] border border-[#e8dbc6] bg-cream p-0 text-ink shadow-2xl backdrop:bg-[#17152d]/55">
+      <dialog ref={dialog} onCancel={event => { event.preventDefault(); close() }} onClick={event => { if (event.target === dialog.current) close() }} aria-labelledby="panel-title" className="fixed inset-0 m-auto max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-[360px] overflow-y-auto rounded-[22px] border border-[#e8dbc6] bg-cream p-0 text-ink shadow-2xl backdrop:bg-[#17152d]/55 md:max-w-md">
         {panel && <div className="space-y-3 p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 id="panel-title" className="font-display text-[26px] font-extrabold tracking-[-0.055em]">{panel.type === 'game' ? panel.game.name : panel.type === 'create' ? 'Create Room' : panel.type === 'join' ? 'Join Room' : 'Daily Challenge'}</h2>

@@ -9,6 +9,7 @@ export default function PaperFootballGame({ onExit }: Props) {
   const [mode, setMode] = useState<PlayMode>('computer')
   const [names, setNames] = useState<[string, string]>(['You', 'Computer'])
   const [started, setStarted] = useState(false)
+  const [round, setRound] = useState(0)
   const [turn, setTurn] = useState(0)
   const [aim, setAim] = useState(50)
   const [power, setPower] = useState(60)
@@ -23,6 +24,7 @@ export default function PaperFootballGame({ onExit }: Props) {
     unlockAudio()
     play('deal')
     setStarted(true)
+    setRound((n) => n + 1)
     setTurn(0)
     setScores([0, 0])
     setShots(0)
@@ -61,7 +63,7 @@ export default function PaperFootballGame({ onExit }: Props) {
   }
 
   return (
-    <GameShell title="Paper Football" onExit={onExit} points={scores[0]}>
+    <GameShell title="Paper Football" onExit={onExit} points={scores[0]} gameId="paper-football" clockOn={started} finished={started && done} score={scores[0]} round={round}>
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (

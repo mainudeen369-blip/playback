@@ -60,6 +60,7 @@ export default function TicTacToeGame({ onExit }: Props) {
   const [mode, setMode] = useState<PlayMode>('computer')
   const [names, setNames] = useState<[string, string]>(['You', 'Computer'])
   const [started, setStarted] = useState(false)
+  const [round, setRound] = useState(0)
   const [board, setBoard] = useState<Cell[]>(Array(9).fill(''))
   const [turn, setTurn] = useState(0)
   const result = winnerOf(board)
@@ -68,6 +69,7 @@ export default function TicTacToeGame({ onExit }: Props) {
     unlockAudio()
     play('deal')
     setStarted(true)
+    setRound((n) => n + 1)
     setBoard(Array(9).fill(''))
     setTurn(0)
   }
@@ -106,7 +108,7 @@ export default function TicTacToeGame({ onExit }: Props) {
   }, [started, mode, turn, result])
 
   return (
-    <GameShell title="Tic-Tac-Toe" onExit={onExit}>
+    <GameShell title="Tic-Tac-Toe" onExit={onExit} gameId="tic-tac-toe" clockOn={started} finished={started && result != null} score={result === 'X' ? 1 : 0} round={round}>
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (
@@ -114,7 +116,7 @@ export default function TicTacToeGame({ onExit }: Props) {
           <p className="text-center text-sm font-bold">
             {result == null ? `${turn === 0 ? names[0] : names[1]} to play (${turn === 0 ? 'X' : 'O'})` : 'Game over'}
           </p>
-          <div className="mx-auto mt-4 grid max-w-[280px] grid-cols-3 gap-2">
+          <div className="mx-auto mt-4 grid max-w-[280px] grid-cols-3 gap-2 md:max-w-[380px] lg:max-w-[420px] lg:gap-3">
             {board.map((cell, i) => (
               <button
                 key={i}

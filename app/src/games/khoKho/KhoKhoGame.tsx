@@ -10,6 +10,7 @@ export default function KhoKhoGame({ onExit }: Props) {
   const [time, setTime] = useState(20)
   const [score, setScore] = useState(0)
   const [started, setStarted] = useState(false)
+  const [round, setRound] = useState(0)
   const [msg, setMsg] = useState('Tap a sitting friend to give kho, then tap Catch if you sit next to the runner.')
   const [caught, setCaught] = useState(false)
   const over = started && (time <= 0 || caught)
@@ -23,6 +24,7 @@ export default function KhoKhoGame({ onExit }: Props) {
     setScore(0)
     setCaught(false)
     setStarted(true)
+    setRound((n) => n + 1)
     setMsg('Tap a sitting friend to give kho, then tap Catch if you sit next to the runner.')
   }
 
@@ -62,7 +64,7 @@ export default function KhoKhoGame({ onExit }: Props) {
   }
 
   return (
-    <GameShell title="Kho-Kho" onExit={onExit} points={score}>
+    <GameShell title="Kho-Kho" onExit={onExit} points={score} gameId="kho-kho" clockOn={started} finished={over} score={score} round={round}>
       {!started ? (
         <div className="pt-4">
           <p className="text-sm font-bold">Eight seats in a ring. One chaser stands. Pass kho by touching a sitting friend. Catch the runner before time ends.</p>

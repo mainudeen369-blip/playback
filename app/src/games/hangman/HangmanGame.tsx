@@ -17,6 +17,7 @@ export default function HangmanGame({ onExit }: Props) {
   const [tamil, setTamil] = useState('')
   const [guessed, setGuessed] = useState<string[]>([])
   const [misses, setMisses] = useState(0)
+  const [round, setRound] = useState(0)
 
   const shown = useMemo(() => word.split('').map((ch) => (guessed.includes(ch) ? ch : '_')).join(' '), [word, guessed])
   const won = word !== '' && word.split('').every((ch) => guessed.includes(ch))
@@ -32,6 +33,7 @@ export default function HangmanGame({ onExit }: Props) {
     setGuessed([])
     setMisses(0)
     setStarted(true)
+    setRound((n) => n + 1)
   }
 
   function guess(letter: string) {
@@ -49,7 +51,7 @@ export default function HangmanGame({ onExit }: Props) {
   }, [won, lost])
 
   return (
-    <GameShell title="Hangman" onExit={onExit} points={MAX - misses} pointsLabel="lives">
+    <GameShell title="Hangman" onExit={onExit} points={MAX - misses} pointsLabel="lives" gameId="hangman" clockOn={started} finished={won || lost} score={won ? MAX - misses : 0} round={round}>
       {!started ? (
         <div className="space-y-3 pt-3">
           <p className="text-sm font-bold">Guess the word. Tamil mode uses playground spellings we wrote ourselves.</p>

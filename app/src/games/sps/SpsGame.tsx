@@ -14,6 +14,7 @@ export default function SpsGame({ onExit }: Props) {
   const [mode, setMode] = useState<PlayMode>('computer')
   const [names, setNames] = useState<[string, string]>(['You', 'Computer'])
   const [started, setStarted] = useState(false)
+  const [roundNo, setRoundNo] = useState(0)
   const [turn, setTurn] = useState(0)
   const [picks, setPicks] = useState<[Throw | null, Throw | null]>([null, null])
   const [scores, setScores] = useState([0, 0])
@@ -25,6 +26,7 @@ export default function SpsGame({ onExit }: Props) {
     unlockAudio()
     play('deal')
     setStarted(true)
+    setRoundNo((n) => n + 1)
     setTurn(0)
     setPicks([null, null])
     setScores([0, 0])
@@ -71,7 +73,7 @@ export default function SpsGame({ onExit }: Props) {
   const reveal = mode === 'computer' || picks[1] != null || done
 
   return (
-    <GameShell title="Stone Paper Scissors" onExit={onExit} points={scores[0]}>
+    <GameShell title="Stone Paper Scissors" onExit={onExit} points={scores[0]} gameId="sps" clockOn={started} finished={started && done} score={scores[0]} round={roundNo}>
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (

@@ -18,6 +18,7 @@ function vKey(r: number, c: number): EdgeKey {
 export default function DotsBoxesGame({ onExit }: Props) {
   const [names, setNames] = useState(['You', 'Friend'])
   const [started, setStarted] = useState(false)
+  const [round, setRound] = useState(0)
   const [turn, setTurn] = useState(0)
   const [edges, setEdges] = useState<Record<EdgeKey, number>>({})
   const [boxes, setBoxes] = useState<Record<string, number>>({})
@@ -39,6 +40,7 @@ export default function DotsBoxesGame({ onExit }: Props) {
     setScores([0, 0])
     setTurn(0)
     setStarted(true)
+    setRound((n) => n + 1)
   }
 
   function claim(key: EdgeKey) {
@@ -77,7 +79,7 @@ export default function DotsBoxesGame({ onExit }: Props) {
   const colors = ['#006A61', '#c2410c']
 
   return (
-    <GameShell title="Dots & Boxes" onExit={onExit}>
+    <GameShell title="Dots & Boxes" onExit={onExit} gameId="dots-boxes" clockOn={started} finished={started && done} score={scores[0]} round={round}>
       <section className="space-y-4 pt-2">
         {!started ? (
           <>
@@ -135,7 +137,7 @@ export default function DotsBoxesGame({ onExit }: Props) {
               </div>
             )}
 
-            <div className="mx-auto w-full max-w-[320px] rounded-[18px] border border-[#e5d8c5] bg-white p-3">
+            <div className="mx-auto w-full max-w-[320px] rounded-[18px] border border-[#e5d8c5] bg-white p-3 md:max-w-[400px] lg:max-w-[440px]">
               <svg viewBox={`0 0 ${(SIZE - 1) * 72 + 24} ${(SIZE - 1) * 72 + 24}`} className="h-auto w-full">
                 {Array.from({ length: SIZE - 1 }, (_, r) =>
                   Array.from({ length: SIZE - 1 }, (_, c) => {

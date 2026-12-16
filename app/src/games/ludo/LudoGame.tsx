@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
+import Dice, { useDiceRoll } from '../shared/Dice'
 import { ModeSetup, ResultBanner, type PlayMode } from '../shared/kit'
+import { absPath } from './board'
+import LudoBoard from './LudoBoard'
 
 type Props = { onExit: () => void }
 const SAFE = new Set([0, 8, 13, 21, 26, 34, 39, 47])
-const START = [0, 26]
 
-type Token = { pos: number } // -1 yard, 0-50 path, 51-56 home stretch, 57 home
+type Token = { pos: number }
 
 function startTokens(): Token[][] {
   return [
@@ -16,27 +18,28 @@ function startTokens(): Token[][] {
   ]
 }
 
-function absPath(player: number, pos: number) {
-  if (pos < 0 || pos > 50) return null
-  return (START[player] + pos) % 52
-}
-
 export default function LudoGame({ onExit }: Props) {
   const [mode, setMode] = useState<PlayMode>('computer')
   const [names, setNames] = useState<[string, string]>(['You', 'Computer'])
   const [started, setStarted] = useState(false)
+  const [round, setRound] = useState(0)
   const [tokens, setTokens] = useState(startTokens)
   const [turn, setTurn] = useState(0)
   const [dice, setDice] = useState<number | null>(null)
   const [sixes, setSixes] = useState(0)
   const [msg, setMsg] = useState('Roll. A 6 leaves the yard.')
+  const diceRoll = useDiceRoll()
+  const live = useRef({ tokens, turn, dice, sixes, names, mode })
+  live.current = { tokens, turn, dice, sixes, names, mode }
   const homeCount = (p: number) => tokens[p].filter((t) => t.pos === 57).length
   const winner = homeCount(0) === 4 ? 0 : homeCount(1) === 4 ? 1 : null
 
   function start() {
     unlockAudio()
     play('deal')
+    diceRoll.reset()
     setStarted(true)
+    setRound((n) => n + 1)
     setTokens(startTokens())
     setTurn(0)
     setDice(null)
@@ -80,35 +83,39 @@ export default function LudoGame({ onExit }: Props) {
     }
     setSixes(0)
     setDice(null)
-    setTurn(1 - turn)
+    setTurn((t) => 1 - t)
   }
 
-  function roll() {
-    if (!started || winner != null || dice != null) return
-    unlockAudio()
-    const n = 1 + Math.floor(Math.random() * 6)
-    play('tick')
-    const nextSixes = n === 6 ? sixes + 1 : 0
+  function settle(n: number) {
+    const { turn: who, sixes: run, names: labels, tokens: current } = live.current
+    const nextSixes = n === 6 ? run + 1 : 0
     if (nextSixes >= 3) {
       setDice(n)
-      setMsg(`${names[turn]} rolled a third 6. Turn lost.`)
+      setMsg(`${labels[who]} rolled a third 6. Turn lost.`)
       setSixes(0)
       setDice(null)
-      setTurn(1 - turn)
+      setTurn(1 - who)
       return
     }
     setDice(n)
-    const options = movable(turn, n)
+    const options = movable(who, n, current)
     if (options.length === 0) {
-      setMsg(`${names[turn]} rolled ${n}. No move.`)
-      window.setTimeout(() => finishTurn(n, n === 6), 400)
+      setMsg(`${labels[who]} rolled ${n}. No move.`)
+      window.setTimeout(() => finishTurn(n, n === 6), 500)
       return
     }
-    setMsg(`${names[turn]} rolled ${n}. Pick a token.`)
+    setMsg(`${labels[who]} rolled ${n}. Pick a token on the board.`)
+  }
+
+  function roll() {
+    if (!started || winner != null || dice != null || diceRoll.rolling) return
+    unlockAudio()
+    play('tick')
+    diceRoll.spin((n) => settle(n))
   }
 
   function move(index: number) {
-    if (dice == null || winner != null) return
+    if (dice == null || winner != null || diceRoll.rolling) return
     if (!canMove(turn, tokens[turn][index], dice)) return
     const next = applyMove(turn, index, dice)
     setTokens(next)
@@ -123,26 +130,34 @@ export default function LudoGame({ onExit }: Props) {
   }
 
   useEffect(() => {
-    if (!started || mode !== 'computer' || turn !== 1 || winner != null) return
+    if (!started || mode !== 'computer' || turn !== 1 || winner != null || diceRoll.rolling) return
     const t = window.setTimeout(() => {
-      if (dice == null) {
+      if (live.current.dice == null) {
         roll()
         return
       }
-      const options = movable(1, dice)
+      const options = movable(1, live.current.dice, live.current.tokens)
       if (!options.length) return
       const pick =
-        options.find((i) => tokens[1][i].pos === -1 && dice === 6) ??
-        options.sort((a, b) => tokens[1][b].pos - tokens[1][a].pos)[0]
+        options.find((i) => live.current.tokens[1][i].pos === -1 && live.current.dice === 6) ??
+        [...options].sort((a, b) => live.current.tokens[1][b].pos - live.current.tokens[1][a].pos)[0]
       move(pick)
-    }, 480)
+    }, 520)
     return () => window.clearTimeout(t)
-  }, [started, mode, turn, dice, winner, tokens])
-
-  const colors = ['#c2410c', '#006A61']
+  }, [started, mode, turn, dice, winner, tokens, diceRoll.rolling])
 
   return (
-    <GameShell title="Ludo" onExit={onExit} points={homeCount(0)} pointsLabel="home">
+    <GameShell
+      title="Ludo"
+      onExit={onExit}
+      points={homeCount(0)}
+      pointsLabel="home"
+      gameId="ludo"
+      clockOn={started}
+      finished={winner != null}
+      score={winner === 0 ? 1 : 0}
+      round={round}
+    >
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (
@@ -150,32 +165,29 @@ export default function LudoGame({ onExit }: Props) {
           <p className="text-center text-sm font-bold">{msg}</p>
           <p className="text-center text-xs font-extrabold text-[#913a22]">
             {names[0]} home {homeCount(0)}/4 · {names[1]} home {homeCount(1)}/4
-            {dice != null ? ` · dice ${dice}` : ''}
           </p>
-          <div className="mt-3 space-y-3">
-            {tokens.map((row, p) => (
-              <div key={p} className="rounded-2xl bg-white p-3 shadow-sm">
-                <p className="text-xs font-extrabold" style={{ color: colors[p] }}>
-                  {names[p]}
-                </p>
-                <div className="mt-2 grid grid-cols-4 gap-2">
-                  {row.map((token, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => p === turn && move(i)}
-                      className="rounded-xl py-3 text-xs font-extrabold text-white"
-                      style={{ background: colors[p], opacity: token.pos === 57 ? 0.45 : 1 }}
-                    >
-                      {token.pos === -1 ? 'Yard' : token.pos === 57 ? 'Home' : token.pos}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
+          <div className="mt-3 flex justify-center">
+            <Dice value={diceRoll.face} rolling={diceRoll.rolling} />
+          </div>
+          <div className="mt-3">
+            <LudoBoard
+              tokens={tokens}
+              turn={turn}
+              canPick={(player, index) => dice != null && !diceRoll.rolling && canMove(player, tokens[player][index], dice)}
+              onPick={move}
+            />
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 text-center text-xs font-extrabold">
+            <p className="rounded-xl bg-[#ffd7c8] py-2 text-[#c2410c]">{names[0]} · red yard</p>
+            <p className="rounded-xl bg-[#cdeae4] py-2 text-[#006A61]">{names[1]} · green yard</p>
           </div>
           {winner == null && (mode === 'friend' || turn === 0) && (
-            <button type="button" onClick={roll} disabled={dice != null} className="mt-4 w-full rounded-2xl bg-[#c2410c] py-3 text-sm font-extrabold text-white disabled:opacity-40">
+            <button
+              type="button"
+              onClick={roll}
+              disabled={dice != null || diceRoll.rolling}
+              className="mt-4 w-full rounded-2xl bg-[#c2410c] py-3 text-sm font-extrabold text-white disabled:opacity-40"
+            >
               Roll dice
             </button>
           )}
