@@ -362,6 +362,19 @@
   transform: translateX(-50%);
 }
 
+.die-compact {
+  --die: 52px;
+  --die-half: 26px;
+  width: 64px;
+  height: 78px;
+  margin-top: 0;
+}
+
+.die-compact .die-cube { top: 18px; }
+.die-compact .die-face { border-radius: 11px; }
+.die-compact .die-pip { width: 8px; height: 8px; }
+.die-compact .die-shadow { width: 34px; height: 9px; bottom: 4px; }
+
 @media (min-width: 768px) {
   .die-scene {
     --die: 88px;
@@ -369,6 +382,16 @@
     width: 108px;
     height: 142px;
   }
+
+  .die-compact {
+    --die: 68px;
+    --die-half: 34px;
+    width: 84px;
+    height: 100px;
+  }
+
+  .die-compact .die-cube { top: 22px; }
+  .die-compact .die-pip { width: 10px; height: 10px; }
 
   .die-cube { top: 34px; }
   .die-face { border-radius: 16px; }

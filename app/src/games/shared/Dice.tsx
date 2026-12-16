@@ -155,10 +155,18 @@ export default function Dice({
   value,
   rolling = false,
   landing = false,
+  onRoll,
+  disabled = false,
+  compact = false,
+  hint,
 }: {
   value: number | null
   rolling?: boolean
   landing?: boolean
+  onRoll?: () => void
+  disabled?: boolean
+  compact?: boolean
+  hint?: string
 }) {
   const cubeRef = useRef<HTMLDivElement>(null)
   const shadowRef = useRef<HTMLSpanElement>(null)
@@ -251,23 +259,42 @@ export default function Dice({
   }, [])
 
   const shown = value && value >= 1 && value <= 6 ? value : 1
-  const status = rolling ? 'Rolling…' : landing ? 'Landing…' : value ? `Rolled ${value}` : 'Ready'
+  const status = rolling ? 'Rolling…' : landing ? 'Landing…' : value ? `Rolled ${value}` : onRoll ? 'Tap dice' : 'Ready'
+  const canTap = Boolean(onRoll) && !disabled && !rolling && !landing
+
+  const die = (
+    <div className={`die-scene ${compact ? 'die-compact' : ''}`} aria-hidden={Boolean(onRoll)}>
+      <span ref={shadowRef} className="die-shadow" />
+      <div ref={cubeRef} className="die-cube">
+        {[1, 2, 3, 4, 5, 6].map((face) => (
+          <div key={face} className={`die-face ${FACE_CLASS[face]}`}>
+            {(PIPS[face] || PIPS[1]).map(([x, y], i) => (
+              <span key={i} className="die-pip" style={{ left: `${x}%`, top: `${y}%` }} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 
   return (
-    <div className="flex flex-col items-center gap-1">
-      <div className="die-scene" aria-label={value ? `Dice ${value}` : 'Dice'}>
-        <span ref={shadowRef} className="die-shadow" />
-        <div ref={cubeRef} className="die-cube">
-          {[1, 2, 3, 4, 5, 6].map((face) => (
-            <div key={face} className={`die-face ${FACE_CLASS[face]}`}>
-              {(PIPS[face] || PIPS[1]).map(([x, y], i) => (
-                <span key={i} className="die-pip" style={{ left: `${x}%`, top: `${y}%` }} />
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-      <p className="text-xs font-extrabold text-[#913a22]">{status}</p>
+    <div className="flex flex-col items-center gap-0.5">
+      {onRoll ? (
+        <button
+          type="button"
+          disabled={!canTap}
+          onClick={() => {
+            if (canTap) onRoll()
+          }}
+          className="rounded-[18px] px-1 disabled:opacity-70"
+          aria-label={canTap ? 'Tap dice to roll' : value ? `Dice ${value}` : 'Dice'}
+        >
+          {die}
+        </button>
+      ) : (
+        die
+      )}
+      <p className="text-[11px] font-extrabold text-[#913a22]">{hint || status}</p>
       <span className="sr-only">{shown}</span>
     </div>
   )

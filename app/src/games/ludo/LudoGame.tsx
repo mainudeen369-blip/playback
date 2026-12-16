@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { play, unlockAudio } from '../../lib/sound'
+import { useLanguage } from '../../i18n/LanguageContext'
+import { play, speak, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
-import Dice, { useDiceRoll } from '../shared/Dice'
+import { useDiceRoll } from '../shared/Dice'
 import { ModeSetup, ResultBanner, type PlayMode } from '../shared/kit'
 import { SAFE_ABS, absPath } from './board'
-import LudoCanvas from './LudoCanvas'
+import LudoTable from './LudoTable'
 
 type Props = { onExit: () => void }
 
@@ -22,7 +23,10 @@ function wait(ms: number) {
 }
 
 export default function LudoGame({ onExit }: Props) {
+  const { lang, t } = useLanguage()
   const [mode, setMode] = useState<PlayMode>('computer')
+  const [turnAlert, setTurnAlert] = useState('')
+  const lastTurn = useRef<number | null>(null)
   const [names, setNames] = useState<[string, string]>(['You', 'Computer'])
   const [started, setStarted] = useState(false)
   const [round, setRound] = useState(0)
@@ -172,6 +176,19 @@ export default function LudoGame({ onExit }: Props) {
   )
 
   useEffect(() => {
+    if (!started || winner != null) return
+    if (lastTurn.current === turn) return
+    lastTurn.current = turn
+    const humanTurn = mode === 'friend' || turn === 0
+    if (!humanTurn) return
+    const words = t('yourTurn')
+    setTurnAlert(mode === 'friend' ? `${names[turn]} · ${words}` : words)
+    play('join')
+    speak(words, lang)
+    window.setTimeout(() => setTurnAlert(''), 3200)
+  }, [started, turn, winner, mode, names, lang, t])
+
+  useEffect(() => {
     if (!started || mode !== 'computer' || turn !== 1 || winner != null || diceRoll.rolling || busy) return
     const t = window.setTimeout(() => {
       if (live.current.dice == null) {
@@ -199,47 +216,50 @@ export default function LudoGame({ onExit }: Props) {
       finished={winner != null}
       score={winner === 0 ? 1 : 0}
       round={round}
+      focus={started}
+      fit={started && winner == null}
     >
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (
-        <div className="pt-2">
-          <div className="grid grid-cols-2 gap-2">
-            {names.map((name, p) => (
-              <div
-                key={name + p}
-                className={`rounded-2xl px-3 py-2 text-center shadow-sm ${turn === p && winner == null ? 'ring-2 ring-[#f59e0b] shadow-[0_0_18px_#f59e0b55]' : ''} ${p === 0 ? 'bg-[linear-gradient(180deg,#fecdd3,#fb7185)] text-[#7f1d1d]' : 'bg-[linear-gradient(180deg,#bbf7d0,#4ade80)] text-[#14532d]'}`}
-              >
-                <p className="text-xs font-extrabold">{name}</p>
-                <p className="font-display text-lg font-extrabold">{homeCount(p)}/4 home</p>
-              </div>
-            ))}
-          </div>
-          <p className="mt-3 text-center text-sm font-extrabold text-[#7c2d12]">{msg}</p>
-          <div className="mt-3 flex justify-center [perspective:520px]">
-            <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
-          </div>
-          <div className="mt-3">
-            <LudoCanvas tokens={shown} turn={turn} canPick={canPick} onPick={(index) => void move(index)} />
-          </div>
-          {winner == null && (mode === 'friend' || turn === 0) && (
-            <button
-              type="button"
-              onClick={roll}
-              disabled={dice != null || diceRoll.rolling || busy}
-              className="mt-4 w-full rounded-2xl bg-[linear-gradient(180deg,#fb7185,#b91c1c)] py-3 text-sm font-extrabold text-white shadow-[0_7px_0_#7f1d1d,0_12px_24px_#7f1d1d44] disabled:opacity-40"
-            >
-              Roll dice
-            </button>
-          )}
-          {winner != null && (
-            <>
-              <ResultBanner text={`${names[winner]} wins Ludo.`} />
-              <button type="button" onClick={start} className="mt-3 w-full rounded-2xl bg-[#b91c1c] py-3 text-sm font-extrabold text-white">
-                Play again
-              </button>
-            </>
-          )}
+        <div className="flex min-h-0 flex-1 flex-col gap-1">
+          <p className="shrink-0 rounded-[14px] bg-[#fff3d1] px-3 py-1.5 text-center text-xs font-extrabold text-[#7c2d12]">{msg}</p>
+          <LudoTable
+            seats={names.map((name, p) => ({
+              name,
+              home: homeCount(p),
+              active: turn === p && winner == null,
+              you: p === 0,
+            }))}
+            tokens={shown}
+            turn={turn}
+            canPick={canPick}
+            onPick={(index) => void move(index)}
+            diceFace={diceRoll.face}
+            dicePhase={diceRoll.phase}
+            canRoll={winner == null && (mode === 'friend' || turn === 0) && dice == null && !diceRoll.rolling && !busy}
+            onRoll={roll}
+            hint={
+              winner != null
+                ? `${names[winner]} wins`
+                : dice != null && (mode === 'friend' || turn === 0)
+                  ? `Rolled ${dice}. Tap a glowing token.`
+                  : mode === 'computer' && turn === 1
+                    ? 'Computer is playing'
+                    : 'Tap the dice to roll. A 6 leaves the yard.'
+            }
+            alert={turnAlert}
+            footer={
+              winner != null ? (
+                <>
+                  <ResultBanner text={`${names[winner]} wins Ludo.`} />
+                  <button type="button" onClick={start} className="mt-2 w-full rounded-2xl bg-[#b91c1c] py-3 text-sm font-extrabold text-white">
+                    Play again
+                  </button>
+                </>
+              ) : null
+            }
+          />
         </div>
       )}
     </GameShell>

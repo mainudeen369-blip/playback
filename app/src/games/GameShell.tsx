@@ -17,6 +17,7 @@ type Props = {
   better?: BoardBetter
   round?: number
   focus?: boolean
+  fit?: boolean
 }
 
 export default function GameShell({
@@ -32,6 +33,7 @@ export default function GameShell({
   better = 'high',
   round = 0,
   focus = false,
+  fit = false,
 }: Props) {
   const { user } = useAuth()
   const seconds = useMatchClock(Boolean(gameId) && clockOn, finished, round)
@@ -76,23 +78,23 @@ export default function GameShell({
   )
 
   return (
-    <div className="flex min-h-dvh justify-center bg-[#e8dcc8] sm:items-center sm:p-6 md:items-stretch md:p-4 lg:p-6">
-      <div className={`relative flex h-dvh w-full flex-col overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#fff6e6_0%,#f4e6cf_55%,#ead7bc_100%)] text-[#211e37] sm:h-[min(860px,calc(100dvh-48px))] sm:rounded-[30px] sm:shadow-[0_24px_80px_#35263b33] sm:ring-1 sm:ring-[#211e3714] md:h-auto md:min-h-[calc(100dvh-2rem)] md:overflow-visible md:rounded-[24px] ${focus ? 'max-w-none md:max-w-[min(100%,1180px)]' : 'max-w-[430px] md:max-w-6xl'}`}>
-        <header className={`flex items-center justify-between gap-3 px-4 pb-2 md:px-8 ${focus ? 'pt-3 md:pt-4' : 'pt-4 md:pt-6'}`}>
+    <div className={`flex min-h-dvh justify-center bg-[#e8dcc8] ${fit ? 'items-stretch p-0 sm:p-3 md:p-4' : 'sm:items-center sm:p-6 md:items-stretch md:p-4 lg:p-6'}`}>
+      <div className={`relative flex h-dvh w-full flex-col overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#fff6e6_0%,#f4e6cf_55%,#ead7bc_100%)] text-[#211e37] ${fit ? 'sm:h-[calc(100dvh-1.5rem)] sm:rounded-[24px] sm:shadow-[0_24px_80px_#35263b33] sm:ring-1 sm:ring-[#211e3714] md:h-[calc(100dvh-2rem)]' : 'sm:h-[min(860px,calc(100dvh-48px))] sm:rounded-[30px] sm:shadow-[0_24px_80px_#35263b33] sm:ring-1 sm:ring-[#211e3714] md:h-auto md:min-h-[calc(100dvh-2rem)] md:overflow-visible md:rounded-[24px]'} ${focus ? 'max-w-none md:max-w-[min(100%,1180px)]' : 'max-w-[430px] md:max-w-6xl'}`}>
+        <header className={`flex items-center justify-between gap-3 px-4 pb-2 md:px-8 ${fit ? 'pt-2 md:pt-3' : focus ? 'pt-3 md:pt-4' : 'pt-4 md:pt-6'}`}>
           <button type="button" onClick={onExit} className="rounded-full bg-[#211e37]/08 px-3 py-2 text-sm font-extrabold">
             ← Home
           </button>
           <div className="text-center">
             <p className="text-[11px] font-extrabold tracking-[0.16em] text-[#913a22] uppercase">Playback</p>
-            <h1 className="font-display text-xl font-extrabold tracking-tight md:text-3xl">{title}</h1>
+            <h1 className={`font-display font-extrabold tracking-tight ${fit ? 'text-lg md:text-2xl' : 'text-xl md:text-3xl'}`}>{title}</h1>
           </div>
           <div className="min-w-[72px] text-right text-xs font-extrabold text-[#c2410c]">
             {clockOn || finished ? <div>{Math.max(seconds, 0)}s</div> : null}
             {points != null ? `${points} ${pointsLabel}` : ''}
           </div>
         </header>
-        <main className="relative min-h-0 flex-1 overflow-y-auto px-4 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:overflow-visible md:px-8 md:pb-8">
-          {playArea}
+        <main className={`relative min-h-0 flex-1 px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:px-6 ${fit ? 'flex flex-col overflow-hidden pb-2 md:pb-3' : 'overflow-y-auto pb-6 md:overflow-visible md:px-8 md:pb-8'}`}>
+          {fit ? <div className="flex min-h-0 flex-1 flex-col">{playArea}</div> : playArea}
         </main>
       </div>
     </div>

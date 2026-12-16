@@ -158,12 +158,14 @@ export default function LudoCanvas({
   canPick,
   onPick,
   roomy = false,
+  fill = false,
 }: {
   tokens: Token[][]
   turn: number
   canPick: (player: number, index: number) => boolean
   onPick: (index: number) => void
   roomy?: boolean
+  fill?: boolean
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pulse = useRef(0)
@@ -434,11 +436,11 @@ export default function LudoCanvas({
   }
 
   return (
-    <div className={`ludo-stage mx-auto w-full ${roomy ? 'max-w-[min(100%,calc(100dvh-280px),460px)] md:max-w-[min(calc(100dvh-220px),680px)]' : 'max-w-[min(92vw,420px)] md:max-w-[min(72vh,640px)] lg:max-w-[min(74vh,720px)]'}`}>
+    <div className={`ludo-stage mx-auto ${fill ? 'h-full w-full' : `w-full ${roomy ? 'max-w-[min(100%,calc(100dvh-280px),460px)] md:max-w-[min(calc(100dvh-220px),680px)]' : 'max-w-[min(92vw,420px)] md:max-w-[min(72vh,640px)] lg:max-w-[min(74vh,720px)]'}`}`}>
       <canvas
         ref={canvasRef}
         onClick={hit}
-        className="aspect-square w-full cursor-pointer rounded-[22px]"
+        className={`cursor-pointer rounded-[18px] ${fill ? 'h-full w-full' : 'aspect-square w-full rounded-[22px]'}`}
         aria-label="Ludo board"
       />
     </div>

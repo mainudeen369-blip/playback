@@ -113,6 +113,51 @@ export type Sfx =
   | 'climb'
   | 'slide'
 
+let pendingSpeech: { text: string; lang: string } | null = null
+let speechArmed = false
+
+function utter(text: string, lang: string) {
+  window.speechSynthesis.cancel()
+  const line = new SpeechSynthesisUtterance(text)
+  line.lang = lang === 'ta' ? 'ta-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN'
+  line.rate = 1.02
+  line.pitch = 1
+  window.speechSynthesis.speak(line)
+}
+
+function armSpeechRetry() {
+  if (speechArmed || typeof window === 'undefined') return
+  speechArmed = true
+  const retry = () => {
+    if (!pendingSpeech || muted) return
+    const next = pendingSpeech
+    pendingSpeech = null
+    try {
+      utter(next.text, next.lang)
+    } catch {
+      /* speech is optional */
+    }
+  }
+  window.addEventListener('pointerdown', retry)
+  window.addEventListener('keydown', retry)
+}
+
+export function speak(text: string, lang = 'en') {
+  if (muted || typeof window === 'undefined' || !window.speechSynthesis || !text) return
+  pendingSpeech = { text, lang }
+  armSpeechRetry()
+  try {
+    utter(text, lang)
+    window.setTimeout(() => {
+      if (pendingSpeech?.text === text && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+        pendingSpeech = null
+      }
+    }, 400)
+  } catch {
+    /* speech is optional */
+  }
+}
+
 export function play(sfx: Sfx) {
   switch (sfx) {
     case 'tap':

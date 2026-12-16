@@ -3,10 +3,11 @@ import { io, type Socket } from 'socket.io-client'
 import { api, type Room } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { copyRoomLink, readRoomCode, roomJoinUrl, shareRoomInvite } from '../lib/roomLink'
-import { play, unlockAudio } from '../lib/sound'
+import { useLanguage } from '../i18n/LanguageContext'
+import { play, speak, unlockAudio } from '../lib/sound'
 import { CATALOG } from './catalog'
 import GameShell from './GameShell'
-import LudoCanvas from './ludo/LudoCanvas'
+import LudoTable from './ludo/LudoTable'
 import { MATCH_MAX_PLAYERS, minPlayersFor } from './matchLimits'
 import Dice, { useDiceRoll } from './shared/Dice'
 import SnakesCanvas from './snakesLadders/SnakesCanvas'
@@ -42,7 +43,10 @@ function cleanCode(value: string) {
 
 export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Props) {
   const { user } = useAuth()
+  const { lang, t } = useLanguage()
   const [room, setRoom] = useState(initial)
+  const [turnAlert, setTurnAlert] = useState('')
+  const wasMyTurn = useRef(false)
   const [error, setError] = useState('')
   const [now, setNow] = useState(Date.now())
   const [guess, setGuess] = useState('')
@@ -64,6 +68,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
   const finished = room.status === 'finished'
   const myTurn = playing && match.turnId === user?.id && !me?.lost
   const boardFocus = (playing || finished) && (room.game === 'ludo' || room.game === 'snakes-ladders')
+  const ludoFit = playing && room.game === 'ludo'
   const enoughToStart = room.players.length >= minPlayers
   const turnName = room.players.find((p) => p.userId === match.turnId)?.displayName
 
@@ -80,6 +85,21 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
     const tick = window.setInterval(() => setNow(Date.now()), 250)
     return () => window.clearInterval(tick)
   }, [])
+
+  useEffect(() => {
+    if (room.game !== 'ludo' || !playing) {
+      wasMyTurn.current = false
+      return
+    }
+    if (myTurn && !wasMyTurn.current) {
+      const words = t('yourTurn')
+      setTurnAlert(words)
+      play('join')
+      speak(words, lang)
+      window.setTimeout(() => setTurnAlert((current) => (current === words ? '' : current)), 3200)
+    }
+    wasMyTurn.current = Boolean(myTurn)
+  }, [room.game, playing, myTurn, lang, t])
 
   useEffect(() => {
     let socket: Socket | null = io(api.base || window.location.origin, {
@@ -252,12 +272,12 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
 
   const board = useMemo(() => {
     if (!playing && !finished) return null
-    return <PlayBoard room={room} match={match} myTurn={Boolean(myTurn)} userId={user?.id || ''} act={act} guess={guess} setGuess={setGuess} word={word} setWord={setWord} aim={aim} setAim={setAim} power={power} setPower={setPower} timing={timing} setTiming={setTiming} diceRoll={diceRoll} />
-  }, [playing, finished, room, match, myTurn, user?.id, guess, word, aim, power, timing, diceRoll])
+    return <PlayBoard room={room} match={match} myTurn={Boolean(myTurn)} userId={user?.id || ''} act={act} guess={guess} setGuess={setGuess} word={word} setWord={setWord} aim={aim} setAim={setAim} power={power} setPower={setPower} timing={timing} setTiming={setTiming} diceRoll={diceRoll} turnAlert={turnAlert} />
+  }, [playing, finished, room, match, myTurn, user?.id, guess, word, aim, power, timing, diceRoll, turnAlert])
 
   return (
-    <GameShell title={title} onExit={() => void leave()} points={user?.points} gameId={room.game} clockOn={playing} finished={finished} score={Number((match.scores as Record<string, number> | undefined)?.[user?.id || ''] || 0)} focus={boardFocus}>
-      <section className={`pt-2 ${boardFocus ? 'space-y-3' : 'space-y-4'}`}>
+    <GameShell title={title} onExit={() => void leave()} points={user?.points} gameId={room.game} clockOn={playing} finished={finished} score={Number((match.scores as Record<string, number> | undefined)?.[user?.id || ''] || 0)} focus={boardFocus} fit={ludoFit}>
+      <section className={`${ludoFit ? 'flex min-h-0 flex-1 flex-col gap-1.5' : `pt-2 ${boardFocus ? 'space-y-3' : 'space-y-4'}`}`}>
         {boardFocus ? (
           <div className="flex items-center justify-between gap-2 rounded-[14px] bg-[#211e37] px-3 py-2 text-[#fff7e8]">
             <div>
@@ -303,8 +323,14 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
             <p className="mt-1 text-xs font-semibold text-[#594e60]">Share the code {room.code}. Friends can join until the host starts. Up to {maxPlayers} players.</p>
           </div>
         ) : playing ? (
-          <p className="rounded-[16px] bg-[#fff3d1] px-3 py-2 text-center text-sm font-extrabold text-[#9A5B00]">
+          <p className={`rounded-[16px] bg-[#fff3d1] px-3 text-center font-extrabold text-[#9A5B00] ${ludoFit ? 'py-1.5 text-xs' : 'py-2 text-sm'}`}>
             {myTurn ? 'Your turn.' : `${turnName || 'Next player'} is playing.`} {String(match.message || '')}
+          </p>
+        ) : null}
+
+        {ludoFit && gracePlayers.length ? (
+          <p className="shrink-0 text-center text-[11px] font-extrabold text-[#9f1239]">
+            {gracePlayers[0].displayName} disconnected. {secondsLeft(gracePlayers[0].graceUntil, now)}s left.
           </p>
         ) : null}
 
@@ -326,8 +352,8 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
         ) : null}
 
         {playing || finished ? (
-          <div className={`space-y-3 ${boardFocus ? '' : 'rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] p-4'}`}>
-            {boardFocus ? null : <p className="text-sm font-extrabold">{String(match.message || (finished ? 'Match over' : 'Your move'))}</p>}
+          <div className={`${ludoFit ? 'flex min-h-0 flex-1 flex-col' : `space-y-3 ${boardFocus ? '' : 'rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] p-4'}`}`}>
+            {boardFocus || ludoFit ? null : <p className="text-sm font-extrabold">{String(match.message || (finished ? 'Match over' : 'Your move'))}</p>}
             {match.winnerId ? <p className="font-display text-2xl font-extrabold">{room.players.find((p) => p.userId === match.winnerId)?.displayName || 'Winner'} wins</p> : null}
             {board}
             {finished ? (
@@ -342,6 +368,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
           </div>
         ) : null}
 
+        {ludoFit ? null : (
         <ul className={`grid gap-2 ${boardFocus ? 'grid-cols-2 md:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}>
           {room.players.map((p) => (
             <li key={p.userId} className={`rounded-xl border px-3 py-2 text-sm font-bold ${playing && p.userId === match.turnId ? 'border-[#f59e0b] bg-[#fff7e0]' : 'border-[#d7c4a4] bg-white'}`}>
@@ -355,8 +382,9 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
             <li className="rounded-xl border border-dashed border-[#d7c4a4] px-3 py-2 text-sm font-semibold text-[#8a7d6c]">Waiting for a friend to join…</li>
           ) : null}
         </ul>
+        )}
 
-        {gracePlayers.length ? (
+        {gracePlayers.length && !ludoFit ? (
           <div className="rounded-[16px] border border-[#f2b4ad] bg-[#ffe8e5] p-3 text-sm font-extrabold text-[#9f1239]" role="status">
             {gracePlayers.map((p) => (
               <p key={p.userId}>{p.displayName} disconnected. {secondsLeft(p.graceUntil, now)}s left to return, or they lose.</p>
@@ -379,7 +407,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
           </div>
         ) : null}
 
-        {canSwitchRoom && room.status !== 'lobby' ? (
+        {canSwitchRoom && room.status !== 'lobby' && !ludoFit ? (
           <div className="space-y-2">
             <button type="button" onClick={() => setShowJoin((v) => !v)} className="min-h-11 w-full rounded-[14px] border border-[#cbb896] bg-white text-sm font-extrabold text-[#211e37]">
               {showJoin ? 'Hide join options' : 'Join a different room'}
@@ -388,7 +416,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
           </div>
         ) : null}
 
-        <button type="button" onClick={() => void leave()} className="min-h-12 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-[#fff7e9]">
+        <button type="button" onClick={() => void leave()} className={`${ludoFit ? 'min-h-9 shrink-0 text-xs' : 'min-h-12 text-sm'} w-full rounded-[14px] bg-[#211e37] font-extrabold text-[#fff7e9]`}>
           {room.status === 'lobby' || room.status === 'closed' ? 'Leave room' : me?.lost || finished ? 'Back home' : 'Leave and lose'}
         </button>
         {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
@@ -414,6 +442,7 @@ function PlayBoard({
   timing,
   setTiming,
   diceRoll,
+  turnAlert = '',
 }: {
   room: Room
   match: Match
@@ -431,6 +460,7 @@ function PlayBoard({
   timing: number
   setTiming: (v: number) => void
   diceRoll: ReturnType<typeof useDiceRoll>
+  turnAlert?: string
 }) {
   const game = room.game
   const disabled = !myTurn || room.status !== 'playing'
@@ -610,50 +640,35 @@ function PlayBoard({
       if (pos === -1) return dice === 6
       return pos + dice <= 57
     }
+    const canRoll = myTurn && dice == null && diceRoll.phase === 'idle' && room.status === 'playing'
+    const hint = !myTurn
+      ? `Waiting for ${names[String(match.turnId)] || 'next player'}`
+      : dice != null
+        ? `Rolled ${dice}. Tap a glowing token.`
+        : 'Tap the dice to roll. A 6 leaves the yard.'
     return (
-      <div className="space-y-3 md:grid md:grid-cols-[minmax(0,1fr)_250px] md:items-start md:gap-5 md:space-y-0">
-        <LudoCanvas
-          roomy
-          tokens={boardTokens}
-          turn={turn}
-          canPick={canPick}
-          onPick={(index) => {
-            if (canPick(turn, index)) void act({ type: 'move', index })
-          }}
-        />
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3 md:block md:space-y-3">
-            <div className="min-w-0 flex-1 space-y-1">
-              {room.players.map((p) => (
-                <p key={p.userId} className={`truncate rounded-xl px-3 py-1.5 text-sm font-extrabold ${match.turnId === p.userId ? 'bg-[#fff3d1] text-[#9A5B00]' : 'bg-white'}`}>
-                  {p.displayName}: {(tokens[p.userId] || []).filter((pos) => pos === 57).length}/4 home
-                </p>
-              ))}
-            </div>
-            <div className="flex shrink-0 justify-center [perspective:520px]">
-              <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
-            </div>
-          </div>
-          <p className="text-center text-xs font-bold text-[#594e60]">Roll a 6 to leave the yard. Tap a glowing token, or tap a token button.</p>
-          <div className="grid grid-cols-4 gap-2">
-            {(tokens[userId] || [-1, -1, -1, -1]).map((pos, index) => (
-              <button
-                key={index}
-                type="button"
-                disabled={!canPick(turn, index)}
-                onClick={() => void act({ type: 'move', index })}
-                className="min-h-12 rounded-[14px] bg-white text-xs font-extrabold disabled:opacity-40"
-              >
-                Token {index + 1}
-                <span className="block font-semibold text-[#594e60]">{pos === -1 ? 'Yard' : pos === 57 ? 'Home' : `Step ${pos}`}</span>
-              </button>
-            ))}
-          </div>
-          <button type="button" disabled={disabled || dice != null} onClick={() => void act({ type: 'roll' })} className="sticky bottom-2 z-10 min-h-12 w-full rounded-[14px] bg-[#1D4ED8] text-sm font-extrabold text-white disabled:opacity-40 md:static">
-            {dice != null ? `Rolled ${dice}. Tap a token.` : disabled ? 'Wait for your turn' : 'Roll dice'}
-          </button>
-        </div>
-      </div>
+      <LudoTable
+        seats={room.players.map((p) => ({
+          name: p.displayName,
+          home: (tokens[p.userId] || []).filter((pos) => pos === 57).length,
+          active: match.turnId === p.userId,
+          you: p.userId === userId,
+        }))}
+        tokens={boardTokens}
+        turn={turn}
+        canPick={canPick}
+        onPick={(index) => {
+          if (canPick(turn, index)) void act({ type: 'move', index })
+        }}
+        diceFace={diceRoll.face}
+        dicePhase={diceRoll.phase}
+        canRoll={canRoll}
+        onRoll={() => {
+          if (canRoll) void act({ type: 'roll' })
+        }}
+        hint={hint}
+        alert={turnAlert}
+      />
     )
   }
 
