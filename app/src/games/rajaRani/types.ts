@@ -1,3 +1,5 @@
+import { MATCH_MAX_PLAYERS } from '../matchLimits'
+
 export type Role = 'Raja' | 'Rani' | 'Mantri' | 'Sipahi' | 'Police' | 'Chor'
 
 export type Phase = 'lobby' | 'dealing' | 'privateReveal' | 'accuse' | 'result'
@@ -11,7 +13,7 @@ export type Player = {
 }
 
 export const MIN_PLAYERS = 4
-export const MAX_PLAYERS = 6
+export const MAX_PLAYERS = MATCH_MAX_PLAYERS
 
 export const ROLE_POINTS: Record<Role, number> = {
   Raja: 1000,

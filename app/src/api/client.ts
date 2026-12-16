@@ -41,6 +41,9 @@ export type PublicSettings = {
   pointsUnfold: number
   pointsSipahiWin: number
   pointsChorEscape: number
+  matchMaxPlayers?: number
+  disconnectGraceMs?: number
+  games?: Record<string, { min: number; max: number }>
 }
 
 export type User = {
@@ -55,11 +58,30 @@ export type User = {
   preferredLang: string
 }
 
+export type RoomPlayer = {
+  userId: string
+  displayName: string
+  isGuest: boolean
+  seat: number
+  role: string | null
+  opened: boolean
+  pointsEarned: number
+  totalPoints: number
+  connected?: boolean
+  lost?: boolean
+  left?: boolean
+  graceUntil?: number | null
+  lostReason?: string | null
+}
+
 export type Room = {
   code: string
   hostId: string
   game: string
   status: string
+  limits?: { min: number; max: number }
+  disconnectGraceMs?: number
+  maxPlayers?: number
   payload: {
     turnIndex?: number
     accusation?: string | null
@@ -70,18 +92,13 @@ export type Room = {
     round?: number
     betweenRounds?: boolean
     matchComplete?: boolean
+    forfeit?: boolean
+    forfeitReason?: string
     roundResults?: Array<{ round: number; caught: boolean; awarded: number }>
+    match?: Record<string, unknown>
+    presence?: Record<string, unknown>
   }
-  players: Array<{
-    userId: string
-    displayName: string
-    isGuest: boolean
-    seat: number
-    role: string | null
-    opened: boolean
-    pointsEarned: number
-    totalPoints: number
-  }>
+  players: RoomPlayer[]
 }
 
 export const api = {
@@ -105,10 +122,10 @@ export const api = {
   me: () => request<{ user: User }>('/api/me'),
   patchMe: (body: Record<string, string>) =>
     request<{ user: User }>('/api/me', { method: 'PATCH', body: JSON.stringify(body) }),
-  createRoom: (rounds = 1) =>
+  createRoom: (rounds = 1, game = 'raja-rani') =>
     request<{ room: Room }>('/api/rooms', {
       method: 'POST',
-      body: JSON.stringify({ rounds }),
+      body: JSON.stringify({ rounds, game }),
     }),
   updateRoomSettings: (code: string, rounds: number) =>
     request<{ room: Room }>(`/api/rooms/${code}/settings`, {
@@ -131,6 +148,15 @@ export const api = {
     }),
   passTurn: (code: string) =>
     request<{ room: Room }>(`/api/rooms/${code}/pass`, { method: 'POST' }),
+  roomAction: (code: string, action: Record<string, unknown>) =>
+    request<{ room: Room }>(`/api/rooms/${code}/action`, {
+      method: 'POST',
+      body: JSON.stringify(action),
+    }),
+  leaveRoom: (code: string) =>
+    request<{ room: Room | null; left: boolean; lobby?: boolean }>(`/api/rooms/${code}/leave`, {
+      method: 'POST',
+    }),
   accuse: (code: string, targetUserId: string) =>
     request<{
       room: Room

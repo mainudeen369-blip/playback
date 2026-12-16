@@ -1,0 +1,237 @@
+import { spawn } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { ONLINE_GAMES, limitsFor } from '../src/matchLimits.js'
+
+const require = createRequire(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../app/package.json'))
+const { io } = require('socket.io-client')
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const port = 8791
+const base = `http://127.0.0.1:${port}`
+const graceMs = 900
+const dbDir = mkdtempSync(path.join(tmpdir(), 'playback-mp-'))
+const dbPath = path.join(dbDir, 'playback.json')
+
+const failures = []
+function check(name, ok, detail = '') {
+  if (ok) console.log(`PASS ${name}`)
+  else {
+    failures.push(`${name}${detail ? ` — ${detail}` : ''}`)
+    console.error(`FAIL ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+
+async function req(pathname, { method = 'GET', token, body } = {}) {
+  const res = await fetch(`${base}${pathname}`, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  const data = await res.json().catch(() => ({}))
+  return { status: res.status, data }
+}
+
+async function guest(name) {
+  const { status, data } = await req('/api/auth/guest', { method: 'POST', body: { displayName: name, lang: 'en' } })
+  if (status !== 200) throw new Error(`guest failed ${name}`)
+  return data
+}
+
+function connect(token, code) {
+  return new Promise((resolve, reject) => {
+    const socket = io(base, { transports: ['websocket'], auth: { token } })
+    const timer = setTimeout(() => reject(new Error('socket timeout')), 4000)
+    socket.on('connect', () => {
+      socket.emit('join-room', code)
+    })
+    socket.on('room', (room) => {
+      if (room?.code === code) {
+        clearTimeout(timer)
+        resolve(socket)
+      }
+    })
+    socket.on('connect_error', (err) => {
+      clearTimeout(timer)
+      reject(err)
+    })
+  })
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function waitHealth() {
+  for (let i = 0; i < 40; i += 1) {
+    try {
+      const res = await fetch(`${base}/health`)
+      if (res.ok) return
+    } catch {
+      /* retry */
+    }
+    await sleep(150)
+  }
+  throw new Error('API did not start')
+}
+
+const child = spawn(process.execPath, ['src/index.js'], {
+  cwd: root,
+  env: {
+    ...process.env,
+    PORT: String(port),
+    JSON_DB_PATH: dbPath,
+    DISCONNECT_GRACE_MS: String(graceMs),
+    MATCH_MAX_PLAYERS: '6',
+  },
+  stdio: ['ignore', 'pipe', 'pipe'],
+})
+
+let serverLog = ''
+child.stdout.on('data', (chunk) => {
+  serverLog += chunk.toString()
+})
+child.stderr.on('data', (chunk) => {
+  serverLog += chunk.toString()
+})
+
+try {
+  await waitHealth()
+  const settings = await req('/api/settings/public')
+  check('max players is 6', settings.data.matchMaxPlayers === 6, JSON.stringify(settings.data.matchMaxPlayers))
+  check('disconnect grace is published', settings.data.disconnectGraceMs === graceMs)
+
+  const host = await guest('HostOne')
+  const players = [host]
+  for (let i = 2; i <= 8; i += 1) players.push(await guest(`Player${i}`))
+
+  for (const game of ONLINE_GAMES) {
+    const { min, max } = limitsFor(game)
+    const created = await req('/api/rooms', { method: 'POST', token: host.token, body: { game } })
+    check(`${game} create`, created.status === 200 && created.data.room?.game === game, created.data.error)
+    const code = created.data.room.code
+    const tooSoon = await req(`/api/rooms/${code}/start`, { method: 'POST', token: host.token, body: {} })
+    check(`${game} start below min rejected`, tooSoon.status === 400, tooSoon.data.error)
+
+    for (let i = 1; i < max; i += 1) {
+      const joined = await req(`/api/rooms/${code}/join`, { method: 'POST', token: players[i].token })
+      check(`${game} join seat ${i + 1}`, joined.status === 200, joined.data.error)
+    }
+    const seventh = await req(`/api/rooms/${code}/join`, { method: 'POST', token: players[7].token })
+    check(`${game} 7th player rejected`, seventh.status === 400 && /full/i.test(seventh.data.error || ''), seventh.data.error)
+
+    const sockets = []
+    for (let i = 0; i < max; i += 1) sockets.push(await connect(players[i].token, code))
+    const started = await req(`/api/rooms/${code}/start`, { method: 'POST', token: host.token, body: {} })
+    check(`${game} start at max`, started.status === 200 && started.data.room?.status !== 'lobby', started.data.error || started.data.room?.status)
+
+    if (game !== 'raja-rani') {
+      const wrong = await req(`/api/rooms/${code}/action`, {
+        method: 'POST',
+        token: players[1].token,
+        body: { type: 'roll' },
+      })
+      const turnId = started.data.room?.payload?.match?.turnId
+      if (turnId && turnId !== players[1].user.id && ['snakes-ladders', 'ludo', 'game-21', 'tic-tac-toe', 'book-cricket'].includes(game)) {
+        check(`${game} wrong player action rejected`, wrong.status === 400, wrong.data.error)
+      } else {
+        check(`${game} action endpoint responds`, wrong.status === 200 || wrong.status === 400)
+      }
+    }
+
+    const leaver = players[1]
+    const left = await req(`/api/rooms/${code}/leave`, { method: 'POST', token: leaver.token })
+    const afterLeave = await req(`/api/rooms/${code}`, { token: host.token })
+    const lost = afterLeave.data.room?.players.find((p) => p.userId === leaver.user.id)
+    check(`${game} leave marks lost`, left.status === 200 && lost?.lost === true && lost?.lostReason === 'leave', JSON.stringify(lost))
+
+    for (const socket of sockets) socket.disconnect()
+  }
+
+  const dropHost = await guest('DropHost')
+  const dropGuest = await guest('DropGuest')
+  const dropRoom = await req('/api/rooms', { method: 'POST', token: dropHost.token, body: { game: 'snakes-ladders' } })
+  const dropCode = dropRoom.data.room.code
+  await req(`/api/rooms/${dropCode}/join`, { method: 'POST', token: dropGuest.token })
+  const hostSocket = await connect(dropHost.token, dropCode)
+  let guestSocket = await connect(dropGuest.token, dropCode)
+  const dropStart = await req(`/api/rooms/${dropCode}/start`, { method: 'POST', token: dropHost.token })
+  check('snakes start for disconnect', dropStart.status === 200, dropStart.data.error)
+
+  guestSocket.disconnect()
+  await sleep(200)
+  const during = await req(`/api/rooms/${dropCode}`, { token: dropHost.token })
+  const dropping = during.data.room.players.find((p) => p.userId === dropGuest.user.id)
+  check('disconnect starts grace timer', Boolean(dropping?.graceUntil) && dropping.lost !== true, JSON.stringify(dropping))
+  check('grace timer still in the future', (dropping?.graceUntil || 0) > Date.now() - 50)
+
+  guestSocket = await connect(dropGuest.token, dropCode)
+  await sleep(150)
+  const back = await req(`/api/rooms/${dropCode}`, { token: dropHost.token })
+  const returned = back.data.room.players.find((p) => p.userId === dropGuest.user.id)
+  check('reconnect inside grace stays in match', returned?.lost !== true && !returned?.graceUntil, JSON.stringify(returned))
+
+  guestSocket.disconnect()
+  await sleep(graceMs + 700)
+  const expired = await req(`/api/rooms/${dropCode}`, { token: dropHost.token })
+  const gone = expired.data.room.players.find((p) => p.userId === dropGuest.user.id)
+  check('disconnect past grace loses', gone?.lost === true && gone?.lostReason === 'disconnect', JSON.stringify(gone))
+  check('remaining player wins after disconnect loss', expired.data.room.status === 'finished' && expired.data.room.payload?.match?.winnerId === dropHost.user.id, expired.data.room.status)
+  hostSocket.disconnect()
+
+  const rajaHost = await guest('RajaHost')
+  const rajaFriends = []
+  for (let i = 0; i < 3; i += 1) rajaFriends.push(await guest(`Raja${i}`))
+  const raja = await req('/api/rooms', { method: 'POST', token: rajaHost.token, body: { game: 'raja-rani', rounds: 1 } })
+  const rajaCode = raja.data.room.code
+  await req(`/api/rooms/${rajaCode}/join`, { method: 'POST', token: rajaFriends[0].token })
+  await req(`/api/rooms/${rajaCode}/join`, { method: 'POST', token: rajaFriends[1].token })
+  const rajaEarly = await req(`/api/rooms/${rajaCode}/start`, { method: 'POST', token: rajaHost.token })
+  check('raja start needs 4', rajaEarly.status === 400)
+  await req(`/api/rooms/${rajaCode}/join`, { method: 'POST', token: rajaFriends[2].token })
+  const rajaSockets = [await connect(rajaHost.token, rajaCode)]
+  for (const friend of rajaFriends) rajaSockets.push(await connect(friend.token, rajaCode))
+  const rajaStart = await req(`/api/rooms/${rajaCode}/start`, { method: 'POST', token: rajaHost.token })
+  check('raja start with 4', rajaStart.status === 200 && rajaStart.data.room.status === 'dealing', rajaStart.data.error)
+  const rajaLeave = await req(`/api/rooms/${rajaCode}/leave`, { method: 'POST', token: rajaFriends[0].token })
+  const rajaAfter = await req(`/api/rooms/${rajaCode}`, { token: rajaHost.token })
+  const rajaLost = rajaAfter.data.room.players.find((p) => p.userId === rajaFriends[0].user.id)
+  check('raja leave marks lost', rajaLeave.status === 200 && rajaLost?.lost === true, JSON.stringify(rajaLost))
+  check('raja match ends when fewer than 4 remain', rajaAfter.data.room.status === 'result' && rajaAfter.data.room.payload?.matchComplete, rajaAfter.data.room.status)
+  for (const socket of rajaSockets) socket.disconnect()
+
+  const lobbyHost = await guest('LobbyHost')
+  const lobbyGuest = await guest('LobbyGuest')
+  const lobby = await req('/api/rooms', { method: 'POST', token: lobbyHost.token, body: { game: 'ludo' } })
+  await req(`/api/rooms/${lobby.data.room.code}/join`, { method: 'POST', token: lobbyGuest.token })
+  const lobbyLeave = await req(`/api/rooms/${lobby.data.room.code}/leave`, { method: 'POST', token: lobbyGuest.token })
+  const lobbyAfter = await req(`/api/rooms/${lobby.data.room.code}`, { token: lobbyHost.token })
+  check('lobby leave removes player without a match loss', lobbyLeave.status === 200 && lobbyAfter.data.room.players.length === 1 && lobbyAfter.data.room.status === 'lobby')
+
+  const below = await req('/api/rooms', { method: 'POST', token: lobbyHost.token, body: { game: 'tic-tac-toe' } })
+  const belowStart = await req(`/api/rooms/${below.data.room.code}/start`, { method: 'POST', token: lobbyHost.token })
+  check('two-player game cannot start alone', belowStart.status === 400)
+} catch (err) {
+  failures.push(err instanceof Error ? err.message : String(err))
+  console.error(err)
+  console.error(serverLog)
+} finally {
+  child.kill()
+  try {
+    rmSync(dbDir, { recursive: true, force: true })
+  } catch {
+    /* temp cleanup */
+  }
+}
+
+if (failures.length) {
+  console.error(`\n${failures.length} failure(s)`)
+  process.exit(1)
+}
+console.log('\nAll multiplayer scenarios passed')

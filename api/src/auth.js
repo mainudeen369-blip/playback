@@ -42,6 +42,15 @@ function rehydrateFromJwt(payload) {
   return upsertUser(user)
 }
 
+export function userFromToken(token) {
+  if (!token) return null
+  try {
+    return rehydrateFromJwt(jwt.verify(token, JWT_SECRET))
+  } catch {
+    return null
+  }
+}
+
 export function authMiddleware(req, _res, next) {
   const header = req.headers.authorization || ''
   const token = header.startsWith('Bearer ') ? header.slice(7) : null

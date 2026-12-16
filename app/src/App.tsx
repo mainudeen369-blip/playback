@@ -13,6 +13,7 @@ import ConnectFourGame from './games/connectFour/ConnectFourGame'
 import DotsBoxesGame from './games/dotsBoxes/DotsBoxesGame'
 import FingerCricketGame from './games/fingerCricket/FingerCricketGame'
 import Game21 from './games/game21/Game21'
+import OnlineMatch from './games/OnlineMatch'
 import HangmanGame from './games/hangman/HangmanGame'
 import HopscotchGame from './games/hopscotch/HopscotchGame'
 import KhoKhoGame from './games/khoKho/KhoKhoGame'
@@ -28,7 +29,7 @@ import { useLanguage } from './i18n/LanguageContext'
 import { clearJoinCodeFromUrl, readJoinCodeFromUrl } from './lib/roomLink'
 import type { Room } from './api/client'
 
-type Screen = 'home' | HomeGameId | 'friends' | 'admin'
+type Screen = 'home' | HomeGameId | 'friends' | 'admin' | 'online'
 type GameProps = { onExit: () => void }
 
 const LOCAL_GAMES: Partial<Record<HomeGameId, ComponentType<GameProps>>> = {
@@ -58,15 +59,23 @@ export default function App() {
   const [friendsMode, setFriendsMode] = useState<'menu' | 'create' | 'join'>('menu')
   const [joinCode, setJoinCode] = useState('')
   const [rajaRoom, setRajaRoom] = useState<Room | null>(null)
+  const [onlineRoom, setOnlineRoom] = useState<Room | null>(null)
+  const [friendGame, setFriendGame] = useState('raja-rani')
 
   useEffect(() => {
     if (!user) return
     const code = readJoinCodeFromUrl()
     if (!code) return
     clearJoinCodeFromUrl()
-    setJoinCode(code)
-    setFriendsMode('join')
-    setScreen('friends')
+    void import('./api/client').then(({ api }) =>
+      api.joinRoom(code).then(({ room }) => {
+        enterRoom(room)
+      }).catch(() => {
+        setJoinCode(code)
+        setFriendsMode('join')
+        setScreen('friends')
+      }),
+    )
   }, [user])
 
   if (!picked) return <LanguageGate />
@@ -78,6 +87,30 @@ export default function App() {
     )
   }
   if (!user) return <AuthGate />
+
+  function enterRoom(room: Room) {
+    if (room.game === 'raja-rani') {
+      setRajaRoom(room)
+      setOnlineRoom(null)
+      setScreen('raja-rani')
+      return
+    }
+    setOnlineRoom(room)
+    setRajaRoom(null)
+    setScreen('online')
+  }
+
+  if (screen === 'online' && onlineRoom) {
+    return (
+      <OnlineMatch
+        room={onlineRoom}
+        onExit={() => {
+          setOnlineRoom(null)
+          setScreen('home')
+        }}
+      />
+    )
+  }
 
   if (screen === 'raja-rani') {
     return (
@@ -99,15 +132,14 @@ export default function App() {
       <FriendsLobby
         initialMode={friendsMode}
         initialCode={joinCode}
+        initialGame={friendGame}
         onExit={() => {
           setJoinCode('')
           setFriendsMode('menu')
+          setFriendGame('raja-rani')
           setScreen('home')
         }}
-        onEnterRajaRani={(room) => {
-          setRajaRoom(room)
-          setScreen('raja-rani')
-        }}
+        onEnterRoom={enterRoom}
       />
     )
   }
@@ -127,7 +159,17 @@ export default function App() {
   return (
     <Home
       onPlayGame={playGame}
-      onOpenFriends={openFriends}
+      onPlayOnline={(id) => {
+        void import('./api/client').then(({ api }) =>
+          api.createRoom(1, id).then(({ room }) => enterRoom(room)).catch((err: unknown) => {
+            window.alert(err instanceof Error ? err.message : 'Could not create online room')
+          }),
+        )
+      }}
+      onOpenFriends={(mode = 'menu', game) => {
+        if (game) setFriendGame(game)
+        openFriends(mode)
+      }}
       sessionBar={<SessionBar onAdmin={() => setScreen('admin')} />}
     />
   )

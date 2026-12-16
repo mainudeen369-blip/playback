@@ -1,20 +1,29 @@
 import { useEffect, useState } from 'react'
 import { api, type Room } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import { CATALOG } from '../games/catalog'
 import GameShell from '../games/GameShell'
+import { MATCH_MAX_PLAYERS, minPlayersFor } from '../games/matchLimits'
 import { play, unlockAudio } from '../lib/sound'
 
 type Props = {
   onExit: () => void
-  /** Called as soon as a room is created or joined — enters Raja Rani lobby */
-  onEnterRajaRani: (room: Room) => void
+  onEnterRoom: (room: Room) => void
   initialMode?: 'menu' | 'create' | 'join'
   initialCode?: string
+  initialGame?: string
 }
 
-export default function FriendsLobby({ onExit, onEnterRajaRani, initialMode = 'menu', initialCode = '' }: Props) {
+export default function FriendsLobby({
+  onExit,
+  onEnterRoom,
+  initialMode = 'menu',
+  initialCode = '',
+  initialGame = 'raja-rani',
+}: Props) {
   const { user } = useAuth()
   const [joinCode, setJoinCode] = useState(initialCode)
+  const [game, setGame] = useState(initialGame)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(
     initialMode === 'create' || (initialMode === 'join' && initialCode.trim().length >= 4),
@@ -26,22 +35,23 @@ export default function FriendsLobby({ onExit, onEnterRajaRani, initialMode = 'm
         ? 'Joining room…'
         : '',
   )
+  const minPlayers = minPlayersFor(game)
 
   useEffect(() => {
-    if (initialMode === 'create') void createAndEnter()
+    if (initialMode === 'create') void createAndEnter(initialGame)
     else if (initialMode === 'join' && initialCode.trim().length >= 4) void joinAndEnter(initialCode)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  async function createAndEnter() {
+  async function createAndEnter(nextGame = game) {
     setBusy(true)
     setError('')
     setStatus('Creating your room…')
     try {
-      const { room } = await api.createRoom()
+      const { room } = await api.createRoom(1, nextGame)
       play('join')
       setStatus(`Room ${room.code} ready — entering…`)
-      onEnterRajaRani(room)
+      onEnterRoom(room)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create room')
       setStatus('')
@@ -64,7 +74,7 @@ export default function FriendsLobby({ onExit, onEnterRajaRani, initialMode = 'm
       unlockAudio()
       play('join')
       setStatus(`Joined ${room.code} — entering…`)
-      onEnterRajaRani(room)
+      onEnterRoom(room)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not join')
       setStatus('')
@@ -79,11 +89,11 @@ export default function FriendsLobby({ onExit, onEnterRajaRani, initialMode = 'm
         <div className="rounded-[22px] border border-[#d7c4a4] bg-[#fff9ef] p-4 shadow-sm">
           <p className="font-display text-2xl font-extrabold">Play with friends</p>
           <p className="mt-1 text-sm text-[#594e60]">
-            Create a room, sit as a player, share the code, then start when 4 to 6 friends are in.
+            Pick any game, create a room, share the code, and start when {minPlayers} to {MATCH_MAX_PLAYERS} friends are in.
           </p>
           <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm font-semibold text-[#594e60]">
-            <li>Create or join</li>
-            <li>Host plays too and waits for 4 to 6 players</li>
+            <li>Choose a game and create or join</li>
+            <li>Host plays too and waits for friends</li>
             <li>Host taps Start game</li>
           </ol>
         </div>
@@ -95,6 +105,19 @@ export default function FriendsLobby({ onExit, onEnterRajaRani, initialMode = 'm
           </div>
         ) : (
           <>
+            <label className="block text-sm font-extrabold">
+              Game
+              <select
+                value={game}
+                onChange={(e) => setGame(e.target.value)}
+                className="mt-1 min-h-12 w-full rounded-[14px] border border-[#cbb896] bg-white px-3 text-sm font-bold"
+              >
+                {CATALOG.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </select>
+            </label>
+
             <button
               type="button"
               disabled={busy}

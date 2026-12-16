@@ -39,6 +39,7 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
   const [shareNote, setShareNote] = useState('')
   const [roundsTotal, setRoundsTotal] = useState(1)
   const [localRound, setLocalRound] = useState(1)
+  const [now, setNow] = useState(Date.now())
 
   const turnPlayer = players[turnIndex]
   const sipahi = useMemo(() => findByRole(players, accuserRole(players)), [players])
@@ -75,8 +76,19 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
   }, [])
 
   useEffect(() => {
+    const tick = window.setInterval(() => setNow(Date.now()), 250)
+    return () => window.clearInterval(tick)
+  }, [])
+
+  useEffect(() => {
     if (mode !== 'online' || !room?.code) return
-    const s = io(api.base || window.location.origin, { transports: ['websocket', 'polling'] })
+    let authToken: string | null = null
+    try {
+      authToken = localStorage.getItem('playback.token')
+    } catch {
+      authToken = null
+    }
+    const s = io(api.base || window.location.origin, { transports: ['websocket', 'polling'], auth: { token: authToken } })
     s.emit('join-room', room.code)
     s.on('room', (next: Room) => applyOnlineRoom(next))
     s.on('points', (payload: { userId: string; points: number }) => {
@@ -213,6 +225,18 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
     })
   }
 
+  async function leaveOnline() {
+    if (room?.code) {
+      try {
+        await api.leaveRoom(room.code)
+      } catch {
+        /* still leave the screen */
+      }
+    }
+    socket?.disconnect()
+    onExit()
+  }
+
   async function createOnline() {
     setError('')
     try {
@@ -323,7 +347,7 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
       <PointsPopup points={popupPoints} label={t('plusPoints')} />
       <div className="relative flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#fff6e6_0%,#f4e6cf_55%,#ead7bc_100%)] text-[#211e37] sm:h-[min(860px,calc(100dvh-48px))] sm:rounded-[30px] sm:shadow-[0_24px_80px_#35263b33] sm:ring-1 sm:ring-[#211e3714] md:h-auto md:min-h-[calc(100dvh-3rem)] md:max-w-6xl md:overflow-visible md:rounded-[24px]">
         <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
-          <button type="button" onClick={onExit} className="rounded-full bg-[#211e37]/08 px-3 py-2 text-sm font-extrabold">
+          <button type="button" onClick={() => (mode === 'online' ? void leaveOnline() : onExit())} className="rounded-full bg-[#211e37]/08 px-3 py-2 text-sm font-extrabold">
             ← {t('lobby')}
           </button>
           <div className="text-center">
@@ -504,6 +528,7 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
                       {p.displayName}
                       {p.userId === user?.id ? ' (you)' : ''}
                       {p.userId === room.hostId ? ` · ${t('host')}` : ''}
+                      {p.lost ? ' · lost' : p.graceUntil ? ` · reconnect in ${Math.max(0, Math.ceil((p.graceUntil - now) / 1000))}s` : ''}
                     </li>
                   ))}
                   {Array.from({ length: Math.max(0, MAX_PLAYERS - room.players.length) }).map((_, i) => (
@@ -555,9 +580,30 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
                   Waiting for the host to start once 4 to 6 players are in…
                 </p>
               )}
+              <button type="button" onClick={() => void leaveOnline()} className="min-h-12 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-[#fff7e9]">
+                Leave room
+              </button>
               {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
             </section>
           )}
+
+          {mode === 'online' && room && phase !== 'lobby' ? (
+            <div className="mb-3 space-y-2">
+              {room.players.filter((p) => p.graceUntil && !p.lost).map((p) => (
+                <p key={p.userId} className="rounded-xl bg-[#ffe8e5] px-3 py-2 text-sm font-extrabold text-[#9f1239]" role="status">
+                  {p.displayName} disconnected. {Math.max(0, Math.ceil(((p.graceUntil || 0) - now) / 1000))}s left to return, or they lose.
+                </p>
+              ))}
+              {room.players.find((p) => p.userId === user?.id)?.lost ? (
+                <p className="rounded-xl bg-[#ffe8e5] px-3 py-2 text-sm font-extrabold text-[#9f1239]">You lost this match.</p>
+              ) : null}
+              {phase !== 'result' ? (
+                <button type="button" onClick={() => void leaveOnline()} className="min-h-11 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-white">
+                  Leave and lose
+                </button>
+              ) : null}
+            </div>
+          ) : null}
 
           {(phase === 'dealing' || phase === 'privateReveal') && (mode === 'local' ? turnPlayer : room) && (
             <section className="flex flex-col items-center gap-5 pt-3">

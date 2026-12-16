@@ -279,11 +279,13 @@ function RoomActions({ onOpenFriends }: { onOpenFriends?: (mode?: 'menu' | 'crea
 
 export default function App({
   onPlayGame,
+  onPlayOnline,
   onOpenFriends,
   sessionBar,
 }: {
   onPlayGame?: (id: HomeGameId) => void
-  onOpenFriends?: (mode?: 'menu' | 'create' | 'join') => void
+  onPlayOnline?: (id: HomeGameId) => void
+  onOpenFriends?: (mode?: 'menu' | 'create' | 'join', game?: HomeGameId) => void
   sessionBar?: ReactNode
 }) {
   const [tab, setTab] = useState<Tab>('Home')
@@ -389,7 +391,7 @@ export default function App({
           {tab === 'Friends' && (
             <section className="space-y-3 rounded-[20px] bg-[#f5ead8] p-4">
               <h2 className="font-display text-2xl font-extrabold tracking-tight">Round up the old gang</h2>
-              <p className="text-sm text-muted">Create a room, share the code, and play Raja Rani online with friends.</p>
+              <p className="text-sm text-muted">Create a room for any game, share the code, and play online with up to 6 friends.</p>
               <RoomActions onOpenFriends={onOpenFriends} />
               <button
                 type="button"
@@ -439,6 +441,18 @@ export default function App({
                   className={`min-h-11 w-full rounded-xl text-sm font-extrabold text-white ${panel.game.play}`}
                 >
                   Play {panel.game.name}
+                </button>
+              ) : null}
+              {onPlayOnline && gameIdByName[panel.game.name] ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    close()
+                    onPlayOnline(gameIdByName[panel.game.name])
+                  }}
+                  className="min-h-11 w-full rounded-xl bg-ink text-sm font-extrabold text-cream"
+                >
+                  Play online
                 </button>
               ) : null}
             </>

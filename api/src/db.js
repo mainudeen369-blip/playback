@@ -116,6 +116,16 @@ export function saveRoomPlayer(player) {
   save()
 }
 
+export function removeRoomPlayer(code, userId) {
+  const key = code.toUpperCase()
+  state.room_players = state.room_players.filter((p) => !(p.room_code === key && p.user_id === userId))
+  const left = state.room_players.filter((p) => p.room_code === key).sort((a, b) => a.seat - b.seat)
+  left.forEach((p, i) => {
+    p.seat = i
+  })
+  save()
+}
+
 export function addScoreEvent(event) {
   state.score_events.push({ id: state.score_events.length + 1, created_at: new Date().toISOString(), ...event })
   save()

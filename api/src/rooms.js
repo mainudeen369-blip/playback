@@ -3,10 +3,13 @@ import {
   getRoomPlayers,
   getRoomRow,
   getUserById,
+  removeRoomPlayer,
   saveRoomPlayer,
   saveRoomRow,
   upsertUser,
 } from './db.js'
+import { applyEngine, forfeitEngine, publicEngine, startEngine } from './engines.js'
+import { DISCONNECT_GRACE_MS, isOnlineGame, limitsFor, MATCH_MAX_PLAYERS } from './matchLimits.js'
 
 const ROLE_POINTS = {
   Raja: 1000,
@@ -17,8 +20,12 @@ const ROLE_POINTS = {
   Chor: 0,
 }
 
-const MIN_PLAYERS = 4
-const MAX_PLAYERS = 6
+let roomSweeper = null
+let sweeping = false
+
+export function setRoomSweeper(fn) {
+  roomSweeper = fn
+}
 
 function rolesForCount(count) {
   if (count >= 6) return ['Raja', 'Rani', 'Mantri', 'Sipahi', 'Police', 'Chor']
@@ -57,12 +64,13 @@ function clampRounds(value) {
 }
 
 export function createRoom(hostId, options = {}) {
+  const game = options.game && isOnlineGame(options.game) ? options.game : 'raja-rani'
   const code = roomCode()
   const roundsTotal = clampRounds(options.rounds ?? 1)
   saveRoomRow({
     code,
     host_id: hostId,
-    game: 'raja-rani',
+    game,
     status: 'lobby',
     payload: {
       turnIndex: 0,
@@ -71,6 +79,9 @@ export function createRoom(hostId, options = {}) {
       roundsTotal,
       round: 1,
       roundResults: [],
+      presence: {
+        [hostId]: { connected: false, lost: false, left: false, graceUntil: null, reason: null },
+      },
     },
     created_at: new Date().toISOString(),
   })
@@ -100,10 +111,11 @@ export function updateRoomSettings(code, userId, settings = {}) {
 export function joinRoom(code, userId) {
   const room = getRoomRow(code)
   if (!room) return { error: 'Room not found' }
-  if (room.status !== 'lobby') return { error: 'Game already started' }
   const players = getRoomPlayers(room.code)
   if (players.find((p) => p.user_id === userId)) return { room: getRoom(room.code) }
-  if (players.length >= MAX_PLAYERS) return { error: 'Room is full (6 players)' }
+  if (room.status !== 'lobby') return { error: 'Game already started' }
+  const { max } = limitsFor(room.game)
+  if (players.length >= max) return { error: `Room is full (${max} players)` }
   saveRoomPlayer({
     room_code: room.code,
     user_id: userId,
@@ -112,14 +124,44 @@ export function joinRoom(code, userId) {
     opened: 0,
     points_earned: 0,
   })
+  const row = getRoomRow(room.code)
+  saveRoomRow({
+    ...row,
+    payload: {
+      ...(row.payload || {}),
+      presence: {
+        ...(row.payload?.presence || {}),
+        [userId]: { connected: false, lost: false, left: false, graceUntil: null, reason: null },
+      },
+    },
+  })
   return { room: getRoom(room.code) }
 }
 
-export function getRoom(code) {
+function lostPlayers(room) {
+  return new Set(
+    Object.entries(room.payload?.presence || {})
+      .filter(([, seat]) => seat?.lost)
+      .map(([id]) => id),
+  )
+}
+
+export function getRoom(code, viewerId = null) {
+  if (!sweeping && roomSweeper && code) {
+    sweeping = true
+    try {
+      roomSweeper(code)
+    } finally {
+      sweeping = false
+    }
+  }
   const room = getRoomRow(code)
   if (!room) return null
+  const limits = limitsFor(room.game)
+  const presence = room.payload?.presence || {}
   const players = getRoomPlayers(room.code).map((p) => {
     const u = getUserById(p.user_id)
+    const seat = presence[p.user_id] || {}
     return {
       userId: p.user_id,
       displayName: u?.display_name || 'Player',
@@ -129,15 +171,27 @@ export function getRoom(code) {
       opened: !!p.opened,
       pointsEarned: p.points_earned || 0,
       totalPoints: u?.points || 0,
+      connected: seat.connected !== false && !seat.graceUntil,
+      lost: !!seat.lost,
+      left: !!seat.left,
+      graceUntil: seat.graceUntil || null,
+      lostReason: seat.reason || null,
     }
   })
+  const payload = { ...(room.payload || {}) }
+  if (room.game !== 'raja-rani') {
+    payload.match = publicEngine(room.game, payload.match, viewerId)
+  }
   return {
     code: room.code,
     hostId: room.host_id,
     game: room.game,
     status: room.status,
-    payload: room.payload || {},
+    payload,
     players,
+    limits,
+    disconnectGraceMs: DISCONNECT_GRACE_MS,
+    maxPlayers: MATCH_MAX_PLAYERS,
   }
 }
 
@@ -145,9 +199,20 @@ export function startRoom(code, userId, options = {}) {
   const room = getRoom(code)
   if (!room) return { error: 'Room not found' }
   if (room.hostId !== userId) return { error: 'Only host can start' }
-  if (room.players.length < MIN_PLAYERS) return { error: 'Need at least 4 players' }
-  if (room.players.length > MAX_PLAYERS) return { error: 'Room is full (6 players)' }
+  if (room.status !== 'lobby') return { error: 'Game already started' }
+  const { min, max } = limitsFor(room.game)
+  if (room.players.length < min) return { error: `Need at least ${min} players` }
+  if (room.players.length > max) return { error: `Room is full (${max} players)` }
   const row = getRoomRow(room.code)
+  if (room.game !== 'raja-rani') {
+    const match = startEngine(room.game, room.players)
+    saveRoomRow({
+      ...row,
+      status: 'playing',
+      payload: { ...(row.payload || {}), match },
+    })
+    return { room: getRoom(room.code), started: true }
+  }
   const roundsTotal =
     options.rounds != null ? clampRounds(options.rounds) : clampRounds(row.payload?.roundsTotal ?? 1)
   dealRound(room.code, {
@@ -155,7 +220,126 @@ export function startRoom(code, userId, options = {}) {
     round: 1,
     roundResults: [],
   })
-  return { room: getRoom(room.code) }
+  return { room: getRoom(room.code), started: true }
+}
+
+export function applyRoomAction(code, userId, action) {
+  const room = getRoom(code, userId)
+  if (!room) return { error: 'Room not found' }
+  if (!room.players.some((p) => p.userId === userId)) return { error: 'Not in this room' }
+  if (room.status !== 'playing') return { error: 'Match is not in play' }
+  const me = room.players.find((p) => p.userId === userId)
+  if (me?.lost) return { error: 'You already lost this match' }
+  const row = getRoomRow(room.code)
+  const result = applyEngine(room.game, row.payload?.match, userId, action || {})
+  if (result.error) return result
+  saveRoomRow({
+    ...row,
+    status: result.state.over ? 'finished' : 'playing',
+    payload: { ...(row.payload || {}), match: result.state },
+  })
+  return { room: getRoom(room.code, userId) }
+}
+
+function activeCount(code) {
+  const room = getRoomRow(code)
+  const presence = room?.payload?.presence || {}
+  return getRoomPlayers(code).filter((p) => !presence[p.user_id]?.lost).length
+}
+
+function skipRajaTurn(code) {
+  const room = getRoom(code)
+  if (!room || room.game !== 'raja-rani') return
+  if (room.status !== 'dealing' && room.status !== 'privateReveal') return
+  const lost = lostPlayers(room)
+  let turn = room.payload.turnIndex ?? 0
+  let guard = 0
+  while (guard < room.players.length && room.players[turn] && lost.has(room.players[turn].userId)) {
+    turn += 1
+    guard += 1
+  }
+  const row = getRoomRow(code)
+  if (turn >= room.players.length) {
+    saveRoomRow({ ...row, status: 'accuse', payload: { ...row.payload, turnIndex: Math.max(0, room.players.length - 1) } })
+  } else if (turn !== (room.payload.turnIndex ?? 0)) {
+    saveRoomRow({ ...row, status: 'dealing', payload: { ...row.payload, turnIndex: turn } })
+  }
+}
+
+export function forfeitPlayer(code, userId, reason) {
+  const row = getRoomRow(code)
+  if (!row) return { error: 'Room not found' }
+  const seat = row.payload?.presence?.[userId]
+  if (!seat) return { error: 'Not in this room' }
+  if (seat.lost) return { room: getRoom(code) }
+  const presence = {
+    ...(row.payload?.presence || {}),
+    [userId]: { ...seat, lost: true, left: reason === 'leave', connected: false, graceUntil: null, reason },
+  }
+  let status = row.status
+  let payload = { ...(row.payload || {}), presence }
+  if (row.game === 'raja-rani') {
+    if (status !== 'lobby' && status !== 'result') {
+      const left = getRoomPlayers(row.code).filter((p) => !presence[p.user_id]?.lost)
+      if (left.length < limitsFor('raja-rani').min) {
+        status = 'result'
+        payload = {
+          ...payload,
+          matchComplete: true,
+          betweenRounds: false,
+          forfeit: true,
+          forfeitReason: reason,
+        }
+      }
+    }
+  } else if (status === 'playing' && payload.match) {
+    payload.match = forfeitEngine(row.game, payload.match, userId, reason)
+    if (payload.match.over) status = 'finished'
+  }
+  saveRoomRow({ ...row, status, payload })
+  skipRajaTurn(row.code)
+  if (row.game === 'raja-rani') {
+    const fresh = getRoom(row.code)
+    const sipahi = fresh.players.find((p) => p.role === 'Sipahi' && !p.lost)
+    const chor = fresh.players.find((p) => p.role === 'Chor' && !p.lost)
+    if (fresh.status === 'accuse' && (!sipahi || !chor)) {
+      const latest = getRoomRow(row.code)
+      saveRoomRow({
+        ...latest,
+        status: 'result',
+        payload: {
+          ...latest.payload,
+          caught: Boolean(chor ? false : true),
+          accusation: null,
+          matchComplete: true,
+          betweenRounds: false,
+          forfeit: true,
+          forfeitReason: reason,
+        },
+      })
+    }
+  }
+  return { room: getRoom(code) }
+}
+
+export function leaveRoom(code, userId) {
+  const row = getRoomRow(code)
+  if (!row) return { error: 'Room not found' }
+  const players = getRoomPlayers(row.code)
+  if (!players.some((p) => p.user_id === userId)) return { error: 'Not in this room' }
+  if (row.status === 'finished' || row.status === 'result' || row.payload?.matchComplete) {
+    return { room: getRoom(row.code), left: true, lobby: false }
+  }
+  if (row.status === 'lobby') {
+    removeRoomPlayer(row.code, userId)
+    const presence = { ...(row.payload?.presence || {}) }
+    delete presence[userId]
+    const remaining = getRoomPlayers(row.code)
+    const hostId = row.host_id === userId ? remaining[0]?.user_id || row.host_id : row.host_id
+    saveRoomRow({ ...row, host_id: hostId, payload: { ...(row.payload || {}), presence } })
+    return { room: getRoom(row.code), left: true, lobby: true }
+  }
+  return forfeitPlayer(row.code, userId, 'leave')
 }
 
 function dealRound(code, basePayload) {
@@ -187,6 +371,7 @@ export function openChit(code, userId) {
   const turn = room.payload.turnIndex ?? 0
   const current = room.players[turn]
   if (!current || current.userId !== userId) return { error: 'Not your turn' }
+  if (current.lost) return { error: 'You already lost this match' }
   if (current.opened) return { room, points: 0 }
 
   const rolePoints = ROLE_POINTS[current.role] ?? 0
@@ -208,9 +393,11 @@ export function passTurn(code, userId) {
   const turn = room.payload.turnIndex ?? 0
   const current = room.players[turn]
   if (!current || current.userId !== userId) return { error: 'Not your turn' }
+  if (current.lost) return { error: 'You already lost this match' }
   if (!current.opened) return { error: 'Open your chit first' }
 
-  const next = turn + 1
+  let next = turn + 1
+  while (next < room.players.length && room.players[next]?.lost) next += 1
   const row = getRoomRow(room.code)
   if (next >= room.players.length) {
     saveRoomRow({ ...row, status: 'accuse', payload: { ...row.payload, turnIndex: turn } })
@@ -226,12 +413,13 @@ export function accuse(code, userId, targetUserId) {
   if (room.status !== 'accuse') return { error: 'Not accusation phase' }
   const sipahi = room.players.find((p) => p.role === 'Sipahi')
   const chor = room.players.find((p) => p.role === 'Chor')
+  if (sipahi?.lost) return { error: 'Sipahi already lost this match' }
   if (!sipahi || sipahi.userId !== userId) return { error: 'Only Police can accuse the Thief' }
   if (!chor) return { error: 'Missing Thief' }
 
   const caught = targetUserId === chor.userId
   const awards = room.players.map((player) => {
-    const points = roundPoints(player.role, caught)
+    const points = player.lost ? 0 : roundPoints(player.role, caught)
     if (points > 0) {
       const u = getUserById(player.userId)
       upsertUser({ ...u, points: (u.points || 0) + points })

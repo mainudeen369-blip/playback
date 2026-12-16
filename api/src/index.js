@@ -11,20 +11,34 @@ import {
   requireAdmin,
   requireUser,
   signToken,
+  userFromToken,
 } from './auth.js'
 import { getAllSettings, getSetting, getUserById, listUsers, setSetting, upsertUser } from './db.js'
+import { publicLimits } from './matchLimits.js'
+import {
+  noteSocketJoin,
+  noteSocketLeave,
+  startMatchPresence,
+  sweepAll,
+  sweepRoom,
+} from './presence.js'
 import {
   accuse,
+  applyRoomAction,
   createRoom,
   getRoom,
   joinRoom,
+  leaveRoom,
   nextRound,
   openChit,
   passTurn,
+  setRoomSweeper,
   startRoom,
   updateRoomSettings,
 } from './rooms.js'
 import './seed.js'
+
+setRoomSweeper(sweepRoom)
 
 const app = express()
 const server = createServer(app)
@@ -55,6 +69,7 @@ app.get('/api/settings/public', (_req, res) => {
     pointsUnfold: Number(getSetting('points_unfold', '10')),
     pointsSipahiWin: Number(getSetting('points_sipahi_win', '50')),
     pointsChorEscape: Number(getSetting('points_chor_escape', '30')),
+    ...publicLimits(),
   })
 })
 
@@ -103,28 +118,34 @@ app.patch('/api/me', requireUser, (req, res) => {
   res.json({ user: publicUser(getUserById(user.id)) })
 })
 
+function emitRoom(code, viewerId = null) {
+  const room = getRoom(code, viewerId)
+  if (room) io.to(`room:${room.code}`).emit('room', room)
+  return room
+}
+
 app.post('/api/rooms', requireUser, (req, res) => {
-  const room = createRoom(req.user.id, { rounds: req.body?.rounds })
-  io.to(`room:${room.code}`).emit('room', room)
-  res.json({ room })
+  const room = createRoom(req.user.id, { rounds: req.body?.rounds, game: req.body?.game })
+  emitRoom(room.code)
+  res.json({ room: getRoom(room.code, req.user.id) })
 })
 
 app.patch('/api/rooms/:code/settings', requireUser, (req, res) => {
   const result = updateRoomSettings(req.params.code, req.user.id, { rounds: req.body?.rounds })
   if (result.error) return res.status(400).json(result)
-  io.to(`room:${result.room.code}`).emit('room', result.room)
-  res.json(result)
+  emitRoom(result.room.code)
+  res.json({ room: getRoom(result.room.code, req.user.id) })
 })
 
 app.post('/api/rooms/:code/join', requireUser, (req, res) => {
   const result = joinRoom(req.params.code, req.user.id)
   if (result.error) return res.status(400).json(result)
-  io.to(`room:${result.room.code}`).emit('room', result.room)
-  res.json(result)
+  emitRoom(result.room.code)
+  res.json({ room: getRoom(result.room.code, req.user.id) })
 })
 
 app.get('/api/rooms/:code', requireUser, (req, res) => {
-  const room = getRoom(req.params.code)
+  const room = getRoom(req.params.code, req.user.id)
   if (!room) return res.status(404).json({ error: 'Not found' })
   res.json({ room })
 })
@@ -132,8 +153,23 @@ app.get('/api/rooms/:code', requireUser, (req, res) => {
 app.post('/api/rooms/:code/start', requireUser, (req, res) => {
   const result = startRoom(req.params.code, req.user.id, { rounds: req.body?.rounds })
   if (result.error) return res.status(400).json(result)
-  io.to(`room:${result.room.code}`).emit('room', result.room)
-  res.json(result)
+  startMatchPresence(result.room.code)
+  emitRoom(result.room.code)
+  res.json({ room: getRoom(result.room.code, req.user.id) })
+})
+
+app.post('/api/rooms/:code/action', requireUser, (req, res) => {
+  const result = applyRoomAction(req.params.code, req.user.id, req.body || {})
+  if (result.error) return res.status(400).json(result)
+  emitRoom(result.room.code)
+  res.json({ room: getRoom(result.room.code, req.user.id) })
+})
+
+app.post('/api/rooms/:code/leave', requireUser, (req, res) => {
+  const result = leaveRoom(req.params.code, req.user.id)
+  if (result.error) return res.status(400).json(result)
+  emitRoom(req.params.code)
+  res.json({ room: result.room ? getRoom(req.params.code, req.user.id) : null, left: true, lobby: !!result.lobby })
 })
 
 app.post('/api/rooms/:code/open', requireUser, (req, res) => {
@@ -207,14 +243,55 @@ app.get('/api/admin/users', requireUser, requireAdmin, (_req, res) => {
   })
 })
 
+io.use((socket, next) => {
+  const token = socket.handshake.auth?.token || socket.handshake.query?.token
+  socket.user = userFromToken(typeof token === 'string' ? token : null)
+  next()
+})
+
 io.on('connection', (socket) => {
   socket.on('join-room', (code) => {
-    if (!code) return
-    socket.join(`room:${String(code).toUpperCase()}`)
-    const room = getRoom(code)
-    if (room) socket.emit('room', room)
+    if (!code || !socket.user) return
+    const key = String(code).toUpperCase()
+    const room = getRoom(key, socket.user.id)
+    if (!room || !room.players.some((p) => p.userId === socket.user.id)) return
+    socket.join(`room:${key}`)
+    socket.data.room = key
+    noteSocketJoin(key, socket.user.id, socket.id)
+    emitRoom(key, socket.user.id)
+    socket.emit('room', getRoom(key, socket.user.id))
+  })
+
+  socket.on('leave-room', (code) => {
+    if (!socket.user) return
+    const key = String(code || socket.data.room || '').toUpperCase()
+    if (!key) return
+    leaveRoom(key, socket.user.id)
+    noteSocketLeave(key, socket.user.id, socket.id)
+    socket.leave(`room:${key}`)
+    emitRoom(key)
+  })
+
+  socket.on('room-action', (payload) => {
+    if (!socket.user || !payload?.code) return
+    const result = applyRoomAction(payload.code, socket.user.id, payload)
+    if (result.error) {
+      socket.emit('room-error', result)
+      return
+    }
+    emitRoom(payload.code)
+  })
+
+  socket.on('disconnect', () => {
+    if (!socket.user || !socket.data.room) return
+    noteSocketLeave(socket.data.room, socket.user.id, socket.id)
+    emitRoom(socket.data.room)
   })
 })
+
+setInterval(() => {
+  sweepAll((room) => io.to(`room:${room.code}`).emit('room', room))
+}, 500)
 
 const port = Number(process.env.PORT || 8787)
 server.listen(port, () => {
