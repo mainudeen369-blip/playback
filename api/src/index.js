@@ -148,7 +148,9 @@ app.post('/api/rooms/:code/join', requireUser, (req, res) => {
 })
 
 app.get('/api/rooms/:code', requireUser, (req, res) => {
-  const room = getRoom(req.params.code, req.user.id)
+  touchPlayer(req.params.code, req.user.id)
+  const swept = sweepRoom(req.params.code)
+  const room = swept ? getRoom(req.params.code, req.user.id) : null
   if (!room) return res.status(404).json({ error: 'Not found' })
   res.json({ room })
 })

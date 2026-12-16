@@ -9,8 +9,8 @@ const PLAYER = [
   { fill: '#16a34a', dark: '#14532d', light: '#86efac', shine: '#f0fdf4' },
   { fill: '#eab308', dark: '#a16207', light: '#fde047', shine: '#fefce8' },
   { fill: '#2563eb', dark: '#1e3a8a', light: '#93c5fd', shine: '#eff6ff' },
-  { fill: '#db2777', dark: '#9d174d', light: '#f9a8d4', shine: '#fdf2f8' },
-  { fill: '#0f766e', dark: '#134e4a', light: '#5eead4', shine: '#f0fdfa' },
+  { fill: '#9333ea', dark: '#4c1d95', light: '#c084fc', shine: '#faf5ff' },
+  { fill: '#f97316', dark: '#9a3412', light: '#fb923c', shine: '#fff7ed' },
 ]
 const YARDS = {
   yard0: ['#fb7185', '#e11d48', '#9f1239'],
@@ -105,11 +105,11 @@ function drawPawn(
   ctx.fill()
 
   ctx.beginPath()
-  ctx.fillStyle = tone.dark
-  ctx.ellipse(x, cy + r * 0.58, r * 0.7, r * 0.28, 0, 0, Math.PI * 2)
+  ctx.fillStyle = tone.fill
+  ctx.ellipse(x, cy + r * 0.58, r * 0.74, r * 0.3, 0, 0, Math.PI * 2)
   ctx.fill()
-  ctx.lineWidth = Math.max(1.2, r * 0.08)
-  ctx.strokeStyle = 'rgba(255,255,255,0.45)'
+  ctx.lineWidth = Math.max(1.4, r * 0.1)
+  ctx.strokeStyle = tone.dark
   ctx.stroke()
 
   const body = ctx.createLinearGradient(x - r, cy, x + r, cy)
@@ -125,17 +125,17 @@ function drawPawn(
   ctx.fillStyle = body
   ctx.fill()
 
-  const head = ctx.createRadialGradient(x - r * 0.22, cy - r * 0.55, r * 0.08, x, cy - r * 0.32, r * 0.48)
+  const head = ctx.createRadialGradient(x - r * 0.2, cy - r * 0.5, r * 0.04, x, cy - r * 0.32, r * 0.5)
   head.addColorStop(0, tone.shine)
-  head.addColorStop(0.28, tone.light)
-  head.addColorStop(0.7, tone.fill)
+  head.addColorStop(0.12, tone.light)
+  head.addColorStop(0.42, tone.fill)
   head.addColorStop(1, tone.dark)
   ctx.beginPath()
   ctx.fillStyle = head
-  ctx.arc(x, cy - r * 0.34, r * 0.42, 0, Math.PI * 2)
+  ctx.arc(x, cy - r * 0.34, r * 0.44, 0, Math.PI * 2)
   ctx.fill()
-  ctx.strokeStyle = 'rgba(255,255,255,0.7)'
-  ctx.lineWidth = Math.max(1.2, r * 0.08)
+  ctx.strokeStyle = tone.dark
+  ctx.lineWidth = Math.max(1.4, r * 0.1)
   ctx.stroke()
 
   ctx.beginPath()
@@ -236,9 +236,11 @@ export default function LudoCanvas({
             ctx.fillStyle = (r + c) % 2 === 0 ? '#fffdf7' : '#f7efe0'
             ctx.fillRect(x, y, cell + 0.5, cell + 0.5)
             const abs = pathIndexAt(r, c)
-            if (START.includes(abs)) {
-              const startColors = ['#fb7185', '#4ade80', '#fde047', '#60a5fa', '#f9a8d4', '#5eead4']
-              ctx.fillStyle = startColors[START.indexOf(abs)] || '#fb7185'
+            const startOwner = START.indexOf(abs)
+            const ownerPlays = startOwner >= 0 && startOwner < tokensRef.current.length
+            if (ownerPlays) {
+              const startColors = ['#fb7185', '#4ade80', '#fde047', '#60a5fa', '#c084fc', '#fb923c']
+              ctx.fillStyle = startColors[startOwner] || '#fb7185'
               ctx.globalAlpha = 0.82
               ctx.fillRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
               ctx.globalAlpha = 1
@@ -246,7 +248,7 @@ export default function LudoCanvas({
             ctx.strokeStyle = 'rgba(92, 52, 24, 0.22)'
             ctx.lineWidth = 1
             ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1)
-            if (abs >= 0 && SAFE_ABS.has(abs) && !START.includes(abs)) {
+            if (abs >= 0 && SAFE_ABS.has(abs) && !ownerPlays) {
               ctx.fillStyle = '#f59e0b'
               star(ctx, x + cell / 2, y + cell / 2, cell * 0.3)
               ctx.fill()
@@ -394,7 +396,7 @@ export default function LudoCanvas({
             ctx,
             x,
             y,
-            inYard ? cell * 0.32 : cell * 0.42,
+            inYard ? (player >= 4 ? cell * 0.3 : cell * 0.4) : cell * 0.42,
             player,
             index,
             player === turnRef.current && pickRef.current(player, index),

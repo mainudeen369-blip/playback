@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import BurstFX from '../../components/BurstFX'
+import { useLanguage } from '../../i18n/LanguageContext'
 
 export type PlayMode = 'computer' | 'friend'
 
@@ -61,8 +63,13 @@ export function ModeSetup({
 }
 
 export function ResultBanner({ text }: { text: string }) {
+  const { t } = useLanguage()
   return (
-    <div className="mt-3 rounded-2xl bg-ink px-4 py-3 text-center text-sm font-extrabold text-[#fff7e9]">{text}</div>
+    <div className="relative mt-3 overflow-hidden rounded-2xl bg-[#fff7e8] px-4 py-5 text-center shadow-[0_12px_28px_#211e3722] ring-2 ring-[#ffd27c]">
+      <BurstFX trigger={text} kind="win" />
+      <p className="relative z-10 text-xs font-extrabold tracking-[0.16em] text-[#c2410c] uppercase">{t('congrats')}</p>
+      <p className="relative z-10 mt-1 font-display text-2xl font-extrabold text-[#211e37]">{text}</p>
+    </div>
   )
 }
 

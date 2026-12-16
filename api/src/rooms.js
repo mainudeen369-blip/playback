@@ -8,7 +8,7 @@ import {
   saveRoomRow,
   upsertUser,
 } from './db.js'
-import { applyEngine, forfeitEngine, publicEngine, startEngine } from './engines.js'
+import { applyEngine, forfeitEngine, publicEngine, startEngine, tickEngine } from './engines.js'
 import { DISCONNECT_GRACE_MS, isOnlineGame, limitsFor, MATCH_MAX_PLAYERS } from './matchLimits.js'
 import { touchPlayer } from './presence.js'
 
@@ -239,12 +239,20 @@ export function applyRoomAction(code, userId, action) {
   const me = room.players.find((p) => p.userId === userId)
   if (me?.lost) return { error: 'You already lost this match' }
   const row = getRoomRow(room.code)
-  const result = applyEngine(room.game, row.payload?.match, userId, action || {})
+  if (row.payload?.match && tickEngine(row.game, row.payload.match)) {
+    saveRoomRow({
+      ...row,
+      status: row.payload.match.over ? 'finished' : row.status,
+      payload: { ...(row.payload || {}), match: row.payload.match },
+    })
+  }
+  const fresh = getRoomRow(room.code)
+  const result = applyEngine(room.game, fresh.payload?.match, userId, action || {})
   if (result.error) return result
   saveRoomRow({
-    ...row,
+    ...fresh,
     status: result.state.over ? 'finished' : 'playing',
-    payload: { ...(row.payload || {}), match: result.state },
+    payload: { ...(fresh.payload || {}), match: result.state },
   })
   return { room: getRoom(room.code, userId) }
 }

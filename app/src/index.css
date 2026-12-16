@@ -204,6 +204,11 @@
   animation: burst-fly 0.85s ease-out forwards;
 }
 
+.burst-bit.burst-win {
+  animation: burst-fly 1.45s cubic-bezier(0.12, 0.7, 0.2, 1) forwards;
+  box-shadow: 0 0 8px currentColor;
+}
+
 @keyframes curiosity-flash {
   0% { transform: scale(1); }
   40% { transform: scale(1.02); }

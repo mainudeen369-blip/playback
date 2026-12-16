@@ -4,9 +4,10 @@ import { api, type Room } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { copyRoomLink, readRoomCode, roomJoinUrl, shareRoomInvite } from '../lib/roomLink'
 import { useLanguage } from '../i18n/LanguageContext'
-import { play, speak, unlockAudio } from '../lib/sound'
+import { isTurnVoiceOff, play, setTurnVoiceOff, speak, stopSpeech, unlockAudio } from '../lib/sound'
 import { CATALOG } from './catalog'
 import GameShell from './GameShell'
+import WinnerCelebration from '../components/WinnerCelebration'
 import LudoTable from './ludo/LudoTable'
 import { MATCH_MAX_PLAYERS, minPlayersFor } from './matchLimits'
 import Dice, { useDiceRoll } from './shared/Dice'
@@ -18,6 +19,15 @@ type Props = {
   room: Room
   onExit: () => void
   onSwitchRoom?: (room: Room) => void
+}
+
+let lastCutAt = 0
+
+function playCutSound() {
+  const now = Date.now()
+  if (now - lastCutAt < 500) return
+  lastCutAt = now
+  play('capture')
 }
 
 function token() {
@@ -46,6 +56,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
   const { lang, t } = useLanguage()
   const [room, setRoom] = useState(initial)
   const [turnAlert, setTurnAlert] = useState('')
+  const [turnVoiceOff, setTurnVoiceOffState] = useState(() => isTurnVoiceOff())
   const wasMyTurn = useRef(false)
   const [error, setError] = useState('')
   const [now, setNow] = useState(Date.now())
@@ -60,6 +71,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
   const [showJoin, setShowJoin] = useState(false)
   const diceRoll = useDiceRoll()
   const lastDiceKey = useRef('')
+  const lastLudoTokens = useRef('')
   const match = (room.payload.match || {}) as Match
   const maxPlayers = room.limits?.max || room.maxPlayers || MATCH_MAX_PLAYERS
   const minPlayers = room.limits?.min || minPlayersFor(room.game)
@@ -68,7 +80,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
   const finished = room.status === 'finished'
   const myTurn = playing && match.turnId === user?.id && !me?.lost
   const boardFocus = (playing || finished) && (room.game === 'ludo' || room.game === 'snakes-ladders')
-  const ludoFit = playing && room.game === 'ludo'
+  const ludoFit = (playing || finished) && room.game === 'ludo'
   const enoughToStart = room.players.length >= minPlayers
   const turnName = room.players.find((p) => p.userId === match.turnId)?.displayName
 
@@ -87,19 +99,47 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
   }, [])
 
   useEffect(() => {
-    if (room.game !== 'ludo' || !playing) {
-      wasMyTurn.current = false
+    if (room.game !== 'ludo' || room.status !== 'playing') {
+      lastLudoTokens.current = ''
       return
     }
-    if (myTurn && !wasMyTurn.current) {
-      const words = t('yourTurn')
-      setTurnAlert(words)
-      play('join')
-      speak(words, lang)
-      window.setTimeout(() => setTurnAlert((current) => (current === words ? '' : current)), 3200)
+    const tokens = (match.tokens || {}) as Record<string, number[]>
+    const key = JSON.stringify(tokens)
+    const prev = lastLudoTokens.current
+    lastLudoTokens.current = key
+    if (!prev || prev === key) return
+    const before = JSON.parse(prev) as Record<string, number[]>
+    const cut = Object.keys(tokens).some((id) =>
+      (tokens[id] || []).some((pos, index) => pos === -1 && Number(before[id]?.[index]) >= 0),
+    )
+    if (cut) playCutSound()
+  }, [room.game, room.status, match.tokens, match.captured])
+
+  useEffect(() => {
+    if (room.game !== 'ludo' || !playing) {
+      wasMyTurn.current = false
+      setTurnAlert('')
+      return
     }
-    wasMyTurn.current = Boolean(myTurn)
-  }, [room.game, playing, myTurn, lang, t])
+    if (!myTurn) {
+      wasMyTurn.current = false
+      setTurnAlert('')
+      return
+    }
+    const words = t('yourTurn')
+    setTurnAlert(words)
+    if (!wasMyTurn.current) {
+      play('join')
+      if (!turnVoiceOff) speak(words, lang)
+    }
+    wasMyTurn.current = true
+  }, [room.game, playing, myTurn, lang, t, turnVoiceOff])
+
+  function muteTurnVoice() {
+    setTurnVoiceOff(true)
+    setTurnVoiceOffState(true)
+    stopSpeech()
+  }
 
   useEffect(() => {
     let socket: Socket | null = io(api.base || window.location.origin, {
@@ -128,7 +168,9 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
     try {
       const res = await api.roomAction(room.code, action)
       setRoom(res.room)
-      play('join')
+      const nextMatch = (res.room.payload.match || {}) as Match
+      if (res.room.game === 'ludo' && nextMatch.captured) playCutSound()
+      else play('join')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Move failed')
     }
@@ -269,11 +311,28 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
 
   const title = gameName(room.game)
   const gracePlayers = room.players.filter((p) => p.graceUntil && !p.lost)
+  const celebrated = useRef(false)
+
+  useEffect(() => {
+    if (!finished) {
+      celebrated.current = false
+      return
+    }
+    if (celebrated.current) return
+    celebrated.current = true
+    play('win')
+  }, [finished, room.code])
 
   const board = useMemo(() => {
     if (!playing && !finished) return null
-    return <PlayBoard room={room} match={match} myTurn={Boolean(myTurn)} userId={user?.id || ''} act={act} guess={guess} setGuess={setGuess} word={word} setWord={setWord} aim={aim} setAim={setAim} power={power} setPower={setPower} timing={timing} setTiming={setTiming} diceRoll={diceRoll} turnAlert={turnAlert} />
-  }, [playing, finished, room, match, myTurn, user?.id, guess, word, aim, power, timing, diceRoll, turnAlert])
+    return <PlayBoard room={room} match={match} myTurn={Boolean(myTurn)} userId={user?.id || ''} act={act} guess={guess} setGuess={setGuess} word={word} setWord={setWord} aim={aim} setAim={setAim} power={power} setPower={setPower} timing={timing} setTiming={setTiming} diceRoll={diceRoll} turnAlert={turnAlert} now={now} turnVoiceOff={turnVoiceOff} onMuteVoice={muteTurnVoice} muteLabel={t('turnOffVoice')} voiceOffLabel={t('voiceOff')} celebration={finished && room.game === 'ludo' ? {
+      title: t('congrats'),
+      detail: `${room.players.find((p) => p.userId === match.winnerId)?.displayName || 'Winner'} wins Ludo`,
+      actionLabel: user?.id === room.hostId ? t('rematchSame') : undefined,
+      onAction: user?.id === room.hostId ? () => void rematch() : undefined,
+      waiting: user?.id === room.hostId ? undefined : t('waitingRematch'),
+    } : null} />
+  }, [playing, finished, room, match, myTurn, user?.id, guess, word, aim, power, timing, diceRoll, turnAlert, now, turnVoiceOff, t])
 
   return (
     <GameShell title={title} onExit={() => void leave()} points={user?.points} gameId={room.game} clockOn={playing} finished={finished} score={Number((match.scores as Record<string, number> | undefined)?.[user?.id || ''] || 0)} focus={boardFocus} fit={ludoFit}>
@@ -354,16 +413,15 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
         {playing || finished ? (
           <div className={`${ludoFit ? 'flex min-h-0 flex-1 flex-col' : `space-y-3 ${boardFocus ? '' : 'rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] p-4'}`}`}>
             {boardFocus || ludoFit ? null : <p className="text-sm font-extrabold">{String(match.message || (finished ? 'Match over' : 'Your move'))}</p>}
-            {match.winnerId ? <p className="font-display text-2xl font-extrabold">{room.players.find((p) => p.userId === match.winnerId)?.displayName || 'Winner'} wins</p> : null}
             {board}
-            {finished ? (
-              user?.id === room.hostId ? (
-                <button type="button" disabled={busy} onClick={() => void rematch()} className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white disabled:opacity-50">
-                  Rematch same players
-                </button>
-              ) : (
-                <p className="text-center text-sm font-semibold text-[#594e60]">Waiting for the host to start a rematch with the same players.</p>
-              )
+            {finished && room.game !== 'ludo' ? (
+              <WinnerCelebration
+                title={t('congrats')}
+                detail={`${room.players.find((p) => p.userId === match.winnerId)?.displayName || 'Winner'} wins ${title}`}
+                actionLabel={user?.id === room.hostId ? t('rematchSame') : undefined}
+                onAction={user?.id === room.hostId ? () => void rematch() : undefined}
+                waiting={user?.id === room.hostId ? undefined : t('waitingRematch')}
+              />
             ) : null}
           </div>
         ) : null}
@@ -443,6 +501,12 @@ function PlayBoard({
   setTiming,
   diceRoll,
   turnAlert = '',
+  now = Date.now(),
+  turnVoiceOff = false,
+  onMuteVoice,
+  muteLabel,
+  voiceOffLabel,
+  celebration = null,
 }: {
   room: Room
   match: Match
@@ -461,6 +525,18 @@ function PlayBoard({
   setTiming: (v: number) => void
   diceRoll: ReturnType<typeof useDiceRoll>
   turnAlert?: string
+  now?: number
+  turnVoiceOff?: boolean
+  onMuteVoice?: () => void
+  muteLabel?: string
+  voiceOffLabel?: string
+  celebration?: {
+    title: string
+    detail: string
+    actionLabel?: string
+    onAction?: () => void
+    waiting?: string
+  } | null
 }) {
   const game = room.game
   const disabled = !myTurn || room.status !== 'playing'
@@ -640,12 +716,15 @@ function PlayBoard({
       if (pos === -1) return dice === 6
       return pos + dice <= 57
     }
-    const canRoll = myTurn && dice == null && diceRoll.phase === 'idle' && room.status === 'playing'
-    const hint = !myTurn
-      ? `Waiting for ${names[String(match.turnId)] || 'next player'}`
-      : dice != null
-        ? `Rolled ${dice}. Tap a glowing token.`
-        : 'Tap the dice to roll. A 6 leaves the yard.'
+    const rollLeft = dice == null && match.rollUntil ? Math.min(15, secondsLeft(Number(match.rollUntil), now)) : null
+    const canRoll = myTurn && dice == null && diceRoll.phase === 'idle' && room.status === 'playing' && (rollLeft == null || rollLeft > 0)
+    const hint = room.status === 'finished'
+      ? ''
+      : !myTurn
+        ? `Waiting for ${names[String(match.turnId)] || 'next player'}`
+        : dice != null
+          ? `Rolled ${dice}. Tap a glowing token.`
+          : 'Tap the dice to roll. A 6 leaves the yard.'
     return (
       <LudoTable
         seats={room.players.map((p) => ({
@@ -668,6 +747,12 @@ function PlayBoard({
         }}
         hint={hint}
         alert={turnAlert}
+        timer={room.status === 'finished' ? null : rollLeft}
+        voiceOff={turnVoiceOff}
+        muteLabel={muteLabel}
+        voiceOffLabel={voiceOffLabel}
+        onMuteVoice={onMuteVoice}
+        celebration={celebration}
       />
     )
   }

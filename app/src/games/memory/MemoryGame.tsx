@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
-import { shuffled } from '../shared/kit'
+import { ResultBanner, shuffled } from '../shared/kit'
 
 type Props = { onExit: () => void }
 
@@ -73,7 +73,7 @@ export default function MemoryGame({ onExit }: Props) {
   return (
     <GameShell title="Memory" onExit={onExit} points={moves} pointsLabel="moves" gameId="memory" clockOn finished={won && moves > 0} score={moves} better="low" round={round}>
       <div className="pt-3">
-        <p className="text-center text-sm font-bold">Find every pair. {won ? 'Board cleared!' : `${moves} ${moves === 1 ? 'move' : 'moves'}`}</p>
+        {won && moves > 0 ? <ResultBanner text={`Board cleared in ${moves} moves`} /> : <p className="text-center text-sm font-bold">Find every pair. {`${moves} ${moves === 1 ? 'move' : 'moves'}`}</p>}
         <div className="mx-auto mt-4 grid max-w-[360px] grid-cols-4 gap-2 md:max-w-[440px] lg:max-w-[480px] lg:gap-3">
           {cards.map((card, i) => (
             <button

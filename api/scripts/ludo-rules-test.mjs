@@ -1,0 +1,154 @@
+import { applyEngine, startEngine, tickEngine } from '../src/engines.js'
+
+const failures = []
+function check(name, ok, detail = '') {
+  if (ok) console.log(`PASS ${name}`)
+  else {
+    failures.push(`${name}${detail ? ` — ${detail}` : ''}`)
+    console.error(`FAIL ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+
+const players = [
+  { userId: 'red', displayName: 'Red' },
+  { userId: 'green', displayName: 'Green' },
+]
+
+function fresh() {
+  return startEngine('ludo', players)
+}
+
+function move(state, userId, index) {
+  return applyEngine('ludo', state, userId, { type: 'move', index })
+}
+
+{
+  const state = fresh()
+  state.dice = 5
+  const blocked = move(state, 'red', 0)
+  check('yard token cannot leave without a 6', Boolean(blocked.error), blocked.error)
+}
+
+{
+  const state = fresh()
+  state.dice = 6
+  const left = move(state, 'red', 0)
+  check('a 6 leaves the yard onto the start square', !left.error && state.tokens.red[0] === 0, left.error || String(state.tokens.red[0]))
+  check('a 6 keeps the turn', state.turnId === 'red' && /Roll again/.test(state.message), state.message)
+}
+
+{
+  const state = fresh()
+  state.tokens.red = [54, 57, 57, 57]
+  state.dice = 4
+  const over = move(state, 'red', 0)
+  check('a token cannot overshoot home', Boolean(over.error), over.error)
+}
+
+{
+  const state = fresh()
+  state.tokens.red = [54, 57, 57, 57]
+  state.dice = 3
+  const home = move(state, 'red', 0)
+  check('an exact roll brings a token home', !home.error && state.tokens.red[0] === 57, home.error || String(state.tokens.red[0]))
+}
+
+{
+  const state = fresh()
+  state.tokens.red = [3, -1, -1, -1]
+  state.tokens.green = [31, -1, -1, -1]
+  state.dice = 2
+  const cut = move(state, 'red', 0)
+  check(
+    'landing on an opponent coin cuts it and sends it home',
+    !cut.error && state.tokens.red[0] === 5 && state.tokens.green[0] === -1 && state.captured === true && /sent home/.test(state.message),
+    `${cut.error || ''} ${state.tokens.red[0]} ${state.tokens.green[0]} ${state.message}`,
+  )
+}
+
+{
+  const state = fresh()
+  state.tokens.red = [6, -1, -1, -1]
+  state.tokens.green = [34, -1, -1, -1]
+  state.dice = 2
+  const safe = move(state, 'red', 0)
+  check(
+    'a star square does not cut the other coin',
+    !safe.error && state.tokens.red[0] === 8 && state.tokens.green[0] === 34 && state.captured === false,
+    `${safe.error || ''} ${state.tokens.red[0]} ${state.tokens.green[0]} ${state.captured}`,
+  )
+}
+
+{
+  const state = fresh()
+  state.tokens.red = [2, 4, -1, -1]
+  state.dice = 2
+  const own = move(state, 'red', 0)
+  check('landing on your own coin does not send it home', !own.error && state.tokens.red[0] === 4 && state.tokens.red[1] === 4, `${own.error || ''} ${state.tokens.red}`)
+}
+
+{
+  const state = fresh()
+  state.tokens.red = [52, -1, -1, -1]
+  state.tokens.green = [10, -1, -1, -1]
+  state.dice = 1
+  const stretch = move(state, 'red', 0)
+  check(
+    'home stretch coins cannot be cut',
+    !stretch.error && state.tokens.red[0] === 53 && state.tokens.green[0] === 10,
+    `${stretch.error || ''} ${state.tokens.red[0]} ${state.tokens.green[0]}`,
+  )
+}
+
+{
+  const state = fresh()
+  state.sixes = 2
+  const rolled = applyEngine('ludo', state, 'red', { type: 'roll' })
+  if (state.dice === 6 || rolled.state?.sixes >= 3 || /Three sixes/.test(state.message)) {
+    check('three sixes lose the turn', /Three sixes/.test(state.message) && state.turnId === 'green', state.message)
+  } else {
+    state.sixes = 2
+    state.dice = null
+    let saw = false
+    for (let i = 0; i < 40 && !saw; i += 1) {
+      const next = fresh()
+      next.sixes = 2
+      applyEngine('ludo', next, 'red', { type: 'roll' })
+      if (/Three sixes/.test(next.message)) {
+        saw = next.turnId === 'green'
+        break
+      }
+    }
+    check('three sixes lose the turn', saw, 'no third six appeared in 40 rolls')
+  }
+}
+
+{
+  const state = fresh()
+  state.tokens.red = [57, 57, 57, 54]
+  state.dice = 3
+  move(state, 'red', 3)
+  check('all four coins home wins Ludo', state.over && state.winnerId === 'red', state.message)
+}
+
+{
+  const state = fresh()
+  state.rollUntil = Date.now() - 10
+  const changed = tickEngine('ludo', state)
+  check('missing the roll timer passes the turn', changed && state.turnId === 'green' && /did not roll/.test(state.message), state.message)
+}
+
+{
+  const state = fresh()
+  state.tokens.red = [3, -1, -1, -1]
+  state.tokens.green = [31, 31, -1, -1]
+  state.dice = 2
+  move(state, 'red', 0)
+  check('both opponent coins on that square go home', state.tokens.green[0] === -1 && state.tokens.green[1] === -1, JSON.stringify(state.tokens.green))
+}
+
+if (failures.length) {
+  console.error(`\n${failures.length} failure(s)`)
+  process.exit(1)
+}
+console.log('\nAll Ludo rules passed')

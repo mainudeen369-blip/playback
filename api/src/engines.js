@@ -20,6 +20,21 @@ const SNAKES = {
   17: 7, 54: 34, 62: 19, 64: 60, 87: 24, 93: 73, 95: 75, 99: 78,
 }
 const LUDO_START = [0, 26, 13, 39, 8, 34]
+const LUDO_ROLL_MS = Math.max(1000, Number(process.env.LUDO_ROLL_MS || 15000))
+
+function armLudoRoll(state) {
+  state.rollUntil = Date.now() + LUDO_ROLL_MS
+}
+
+function skipLudoRoll(state) {
+  const who = state.turnId
+  state.dice = null
+  state.sixes = 0
+  state.turnId = nextAlive(state, who)
+  state.message = `${state.names?.[who] || 'Player'} did not roll. Next player.`
+  if (state.over) state.rollUntil = null
+  else armLudoRoll(state)
+}
 const SAFE_ABS = new Set([0, 8, 13, 21, 26, 34, 39, 47])
 const MEMORY_FACES = ['KITE', 'CHALK', 'LUDO', 'SNAKE', 'PAPER', 'MARBLE', 'LAGORI', 'HOP']
 
@@ -230,7 +245,9 @@ export function startEngine(game, players) {
     state.tokens = Object.fromEntries(ids.map((id) => [id, [-1, -1, -1, -1]]))
     state.dice = null
     state.sixes = 0
+    state.captured = false
     state.message = 'Roll. A 6 leaves the yard.'
+    armLudoRoll(state)
   } else if (game === 'charades') {
     state.card = pick(CHARADE_WORDS)
     state.actorId = ids[0]
@@ -607,6 +624,10 @@ export function applyEngine(game, state, userId, action = {}) {
     if (userId !== state.turnId) return { error: 'Not your turn' }
     if (type === 'roll') {
       if (state.dice != null) return { error: 'Move a token first' }
+      if (state.rollUntil && Date.now() >= state.rollUntil) {
+        skipLudoRoll(state)
+        return { state }
+      }
       const dice = 1 + Math.floor(Math.random() * 6)
       state.dice = dice
       state.sixes = dice === 6 ? state.sixes + 1 : 0
@@ -616,7 +637,11 @@ export function applyEngine(game, state, userId, action = {}) {
         state.dice = null
         state.sixes = 0
         state.turnId = nextAlive(state, userId)
-      } else state.message = `Rolled ${dice}. Pick a token.`
+        armLudoRoll(state)
+      } else {
+        state.rollUntil = null
+        state.message = `Rolled ${dice}. Pick a token.`
+      }
       return { state }
     }
     if (type !== 'move') return { error: 'Roll or move' }
@@ -628,24 +653,40 @@ export function applyEngine(game, state, userId, action = {}) {
     else tokens[index] += state.dice
     const playerIndex = state.order.indexOf(userId)
     const abs = ludoAbs(playerIndex, tokens[index])
+    const cutNames = []
     if (abs != null && !SAFE_ABS.has(abs)) {
       state.order.forEach((otherId, otherIndex) => {
         if (otherId === userId) return
-        state.tokens[otherId] = state.tokens[otherId].map((pos) => (ludoAbs(otherIndex, pos) === abs ? -1 : pos))
+        let hit = false
+        state.tokens[otherId] = state.tokens[otherId].map((pos) => {
+          if (ludoAbs(otherIndex, pos) === abs) {
+            hit = true
+            return -1
+          }
+          return pos
+        })
+        if (hit) cutNames.push(state.names[otherId] || 'Player')
       })
     }
+    const cutText = cutNames.length ? ` Cut ${cutNames.join(' and ')}. Coin sent home.` : ''
     const won = tokens.every((pos) => pos === 57)
     const extra = state.dice === 6
     state.dice = null
+    state.captured = cutNames.length > 0
     if (won) {
       state.over = true
       state.winnerId = userId
-      state.message = `${state.names[userId]} brought every token home.`
+      state.rollUntil = null
+      state.message = `${state.names[userId]} brought every token home.${cutText}`
     } else if (!extra) {
       state.sixes = 0
       state.turnId = nextAlive(state, userId)
-      state.message = 'Next player.'
-    } else state.message = 'Six. Roll again.'
+      state.message = `Next player.${cutText}`
+      armLudoRoll(state)
+    } else {
+      state.message = `Six. Roll again.${cutText}`
+      armLudoRoll(state)
+    }
     return { state }
   }
 
@@ -823,7 +864,13 @@ export function forfeitEngine(game, state, userId, reason) {
     }
   }
   finishIfLast(state)
+  const turnBefore = state.turnId
   ensureTurnAlive(state)
+  if (game === 'ludo' && !state.over && state.turnId !== turnBefore) {
+    state.dice = null
+    state.sixes = 0
+    armLudoRoll(state)
+  }
   if (!state.over && game === 'sps') {
     state.throws = {}
   }
@@ -835,6 +882,16 @@ export function tickEngine(game, state) {
   if (game === 'charades' && Date.now() > state.endsAt) {
     advanceCharades(state, false)
     return true
+  }
+  if (game === 'ludo' && state.dice == null) {
+    if (!state.rollUntil) {
+      armLudoRoll(state)
+      return true
+    }
+    if (Date.now() >= state.rollUntil) {
+      skipLudoRoll(state)
+      return true
+    }
   }
   return false
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
+import { ResultBanner } from '../shared/kit'
 
 type Props = { onExit: () => void }
 type Phase = 'setup' | 'play' | 'out' | 'match-end'
@@ -170,13 +171,12 @@ export default function BookCricketGame({ onExit }: Props) {
         )}
 
         {phase === 'match-end' && (
-          <div className="space-y-3 rounded-[22px] bg-[#211e37] p-5 text-center text-[#fff7e8]">
-            <p className="text-xs font-bold tracking-[0.14em] text-[#ffd27c] uppercase">Result</p>
-            <p className="font-display text-3xl font-extrabold">{winner === 'Draw' ? 'Draw!' : `${winner} wins!`}</p>
-            <p className="text-sm text-[#d8cfc0]">
+          <div className="space-y-3">
+            <ResultBanner text={winner === 'Draw' ? 'Draw!' : `${winner} wins!`} />
+            <p className="text-center text-sm font-bold text-[#594e60]">
               {names[0]} {scores[0]} · {names[1]} {scores[1]}
             </p>
-            <button type="button" onClick={start} className="min-h-11 w-full rounded-[14px] bg-[#ffa66e] text-sm font-extrabold text-[#2b2033]">
+            <button type="button" onClick={start} className="min-h-11 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white">
               Play again
             </button>
           </div>

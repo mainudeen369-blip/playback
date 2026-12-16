@@ -88,6 +88,7 @@ const child = spawn(process.execPath, ['src/index.js'], {
     PORT: String(port),
     JSON_DB_PATH: dbPath,
     DISCONNECT_GRACE_MS: String(graceMs),
+    LUDO_ROLL_MS: '8000',
     MATCH_MAX_PLAYERS: '6',
   },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -283,6 +284,27 @@ try {
   await req(`/api/rooms/${ludoRoom.data.room.code}/join`, { method: 'POST', token: ludoGuest.token })
   const ludoStart = await req(`/api/rooms/${ludoRoom.data.room.code}/start`, { method: 'POST', token: ludoHost.token })
   check('ludo starts with 2 players', ludoStart.status === 200 && ludoStart.data.room.status === 'playing' && ludoStart.data.room.players.length === 2, ludoStart.data.error)
+  const ludoCode = ludoRoom.data.room.code
+  const firstTurn = ludoStart.data.room.payload.match.turnId
+  check('ludo roll timer starts', Number(ludoStart.data.room.payload.match.rollUntil) > Date.now(), String(ludoStart.data.room.payload.match.rollUntil))
+  const rolled = await req(`/api/rooms/${ludoCode}/action`, { method: 'POST', token: ludoHost.token, body: { type: 'roll' } })
+  check('ludo roll before timeout stays in play', rolled.status === 200 && !String(rolled.data.room?.payload?.match?.message || '').includes('did not roll'), rolled.data.error || rolled.data.room?.payload?.match?.message)
+
+  const idleHost = await guest('IdleHost')
+  const idleGuest = await guest('IdleGuest')
+  const idleRoom = await req('/api/rooms', { method: 'POST', token: idleHost.token, body: { game: 'ludo' } })
+  await req(`/api/rooms/${idleRoom.data.room.code}/join`, { method: 'POST', token: idleGuest.token })
+  const idleStart = await req(`/api/rooms/${idleRoom.data.room.code}/start`, { method: 'POST', token: idleHost.token })
+  const idleTurn = idleStart.data.room.payload.match.turnId
+  await sleep(8600)
+  const idleAfter = await req(`/api/rooms/${idleRoom.data.room.code}`, { token: idleHost.token })
+  const idleMatch = idleAfter.data.room?.payload?.match
+  check(
+    'ludo turn passes if nobody rolls in time',
+    idleAfter.status === 200 && idleMatch?.turnId && idleMatch.turnId !== idleTurn && String(idleMatch.message || '').includes('did not roll'),
+    `${idleMatch?.turnId} ${idleMatch?.message}`,
+  )
+  check('ludo first turn belonged to host', idleTurn === idleHost.user.id && firstTurn === ludoHost.user.id)
 
   const snakeHost = await guest('SnakeHost')
   const snakeGuest = await guest('SnakeGuest')

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
-import { shuffled } from '../shared/kit'
+import { ResultBanner, shuffled } from '../shared/kit'
 
 type Props = { onExit: () => void }
 
@@ -98,7 +98,7 @@ export default function CharadesGame({ onExit }: Props) {
           )}
           {over && (
             <>
-              <p className="mt-8 font-display text-3xl font-extrabold">{score} words</p>
+              <ResultBanner text={`${score} words`} />
               <button type="button" onClick={() => start(showMime)} className="mt-6 w-full rounded-2xl bg-[#c2410c] py-3 text-sm font-extrabold text-white">
                 Play again
               </button>

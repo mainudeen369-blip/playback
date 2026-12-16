@@ -103,9 +103,9 @@ const YARD_SPOTS: Array<[number, number]> = [
 export function yardCenter(player: number, index: number): Cell {
   const seat = player % 4
   const [ox, oy] = YARD_ORIGIN[player] || YARD_ORIGIN[seat]
+  if (player >= 4) return [oy + 5.02, ox + 1.5 + index]
   const [dx, dy] = YARD_SPOTS[index]
-  const extra = player >= 4 ? 0.18 : 0
-  return [oy + 0.48 + dy * 0.92 + extra, ox + 0.48 + dx * 0.92 + extra]
+  return [oy + 0.48 + dy * 0.92, ox + 0.48 + dx * 0.92]
 }
 
 export function tokenCell(player: number, pos: number, index: number): Cell {

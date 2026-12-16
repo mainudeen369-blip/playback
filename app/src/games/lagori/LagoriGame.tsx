@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
+import { ResultBanner } from '../shared/kit'
 
 type Props = { onExit: () => void }
 type Phase = 'throw' | 'stack' | 'dodge' | 'done'
@@ -148,9 +149,12 @@ export default function LagoriGame({ onExit }: Props) {
           </>
         )}
         {phase === 'done' && (
-          <button type="button" onClick={reset} className="mt-4 w-full rounded-2xl bg-[#c2410c] py-3 text-sm font-extrabold text-white">
-            Play again
-          </button>
+          <>
+            <ResultBanner text={msg} />
+            <button type="button" onClick={reset} className="mt-4 w-full rounded-2xl bg-[#c2410c] py-3 text-sm font-extrabold text-white">
+              Play again
+            </button>
+          </>
         )}
       </div>
     </GameShell>

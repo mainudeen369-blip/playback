@@ -1,4 +1,5 @@
 const MUTE_KEY = 'playback.soundMuted'
+const TURN_VOICE_KEY = 'playback.turnVoiceOff'
 
 let ctx: AudioContext | null = null
 let muted = false
@@ -35,6 +36,32 @@ export function toggleSoundMuted() {
   setSoundMuted(!muted)
   if (!muted) play('tap')
   return muted
+}
+
+export function isTurnVoiceOff() {
+  try {
+    return localStorage.getItem(TURN_VOICE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function setTurnVoiceOff(next: boolean) {
+  try {
+    localStorage.setItem(TURN_VOICE_KEY, next ? '1' : '0')
+  } catch {
+    /* ignore */
+  }
+  if (next) stopSpeech()
+}
+
+export function stopSpeech() {
+  pendingSpeech = null
+  try {
+    window.speechSynthesis?.cancel()
+  } catch {
+    /* speech is optional */
+  }
 }
 
 type Tone = {
@@ -116,20 +143,91 @@ export type Sfx =
 let pendingSpeech: { text: string; lang: string } | null = null
 let speechArmed = false
 
-function utter(text: string, lang: string) {
-  window.speechSynthesis.cancel()
+function pickVoice(lang: string) {
+  const voices = window.speechSynthesis.getVoices()
+  const prefixes = lang === 'ta' ? ['ta-in', 'ta'] : lang === 'hi' ? ['hi-in', 'hi'] : ['en-in', 'en-gb', 'en-us', 'en']
+  const ranked = voices
+    .map((voice) => {
+      const code = voice.lang.toLowerCase()
+      const name = voice.name.toLowerCase()
+      let score = 0
+      prefixes.forEach((prefix, index) => {
+        if (code.startsWith(prefix)) score = Math.max(score, 80 - index * 12)
+      })
+      if (/heera|ravi|google|natural|neural|premium/.test(name)) score += 14
+      if (voice.localService) score += 4
+      if (/zira|female/.test(name)) score += 3
+      if (/david|mark|robot/.test(name)) score -= 2
+      return { voice, score }
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score)
+  return ranked[0]?.voice || voices.find((voice) => voice.default) || voices[0] || null
+}
+
+function speakCapture() {
+  if (muted || typeof window === 'undefined' || !window.speechSynthesis) return
+  try {
+    window.speechSynthesis.cancel()
+    const line = new SpeechSynthesisUtterance('Uh oh!')
+    const voice = pickVoice('en')
+    if (voice) line.voice = voice
+    line.lang = voice?.lang || 'en-IN'
+    line.rate = 0.86
+    line.pitch = 1.28
+    line.volume = 1
+    window.speechSynthesis.speak(line)
+  } catch {
+    /* speech is optional */
+  }
+}
+
+function speakNow(text: string, lang: string) {
+  try {
+    window.speechSynthesis.resume()
+  } catch {
+    /* some browsers pause speech until a gesture */
+  }
   const line = new SpeechSynthesisUtterance(text)
-  line.lang = lang === 'ta' ? 'ta-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN'
-  line.rate = 1.02
-  line.pitch = 1
+  const voice = pickVoice(lang)
+  if (voice) line.voice = voice
+  line.lang = voice?.lang || (lang === 'ta' ? 'ta-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN')
+  line.rate = 0.92
+  line.pitch = 1.02
+  line.volume = 1
   window.speechSynthesis.speak(line)
+}
+
+function utter(text: string, lang: string) {
+  const voices = window.speechSynthesis.getVoices()
+  if (!voices.length) {
+    pendingSpeech = { text, lang }
+    window.speechSynthesis.addEventListener(
+      'voiceschanged',
+      () => {
+        if (pendingSpeech?.text === text && !muted && !isTurnVoiceOff()) utter(text, lang)
+      },
+      { once: true },
+    )
+    return
+  }
+  const busy = window.speechSynthesis.speaking || window.speechSynthesis.pending
+  if (busy) window.speechSynthesis.cancel()
+  window.setTimeout(() => {
+    if (muted || isTurnVoiceOff() || pendingSpeech?.text !== text) return
+    speakNow(text, lang)
+  }, busy ? 90 : 20)
 }
 
 function armSpeechRetry() {
   if (speechArmed || typeof window === 'undefined') return
   speechArmed = true
   const retry = () => {
-    if (!pendingSpeech || muted) return
+    if (!pendingSpeech || muted || isTurnVoiceOff()) return
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      pendingSpeech = null
+      return
+    }
     const next = pendingSpeech
     pendingSpeech = null
     try {
@@ -143,7 +241,7 @@ function armSpeechRetry() {
 }
 
 export function speak(text: string, lang = 'en') {
-  if (muted || typeof window === 'undefined' || !window.speechSynthesis || !text) return
+  if (muted || isTurnVoiceOff() || typeof window === 'undefined' || !window.speechSynthesis || !text) return
   pendingSpeech = { text, lang }
   armSpeechRetry()
   try {
@@ -152,13 +250,16 @@ export function speak(text: string, lang = 'en') {
       if (pendingSpeech?.text === text && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
         pendingSpeech = null
       }
-    }, 400)
+    }, 700)
   } catch {
     /* speech is optional */
   }
 }
 
 export function play(sfx: Sfx) {
+  if (typeof window !== 'undefined') {
+    ;(window as unknown as { __playbackSfx?: string }).__playbackSfx = sfx
+  }
   switch (sfx) {
     case 'tap':
       beep([{ freq: 520, dur: 0.06, type: 'triangle', gain: 0.05 }])
@@ -264,11 +365,12 @@ export function play(sfx: Sfx) {
       ])
       break
     case 'capture':
-      noiseBurst(0.09, 0.08, 0, 500)
       beep([
-        { freq: 240, dur: 0.08, type: 'sawtooth', gain: 0.05 },
-        { freq: 140, dur: 0.16, type: 'square', gain: 0.04, delay: 0.06 },
+        { freq: 587, dur: 0.14, type: 'triangle', gain: 0.1 },
+        { freq: 392, dur: 0.22, type: 'triangle', gain: 0.11, delay: 0.16 },
+        { freq: 294, dur: 0.2, type: 'sine', gain: 0.07, delay: 0.36 },
       ])
+      speakCapture()
       break
   }
 }
@@ -276,5 +378,11 @@ export function play(sfx: Sfx) {
 /** Unlock audio on first user gesture (required by browsers). */
 export function unlockAudio() {
   getCtx()
+  try {
+    window.speechSynthesis?.getVoices()
+    window.speechSynthesis?.resume()
+  } catch {
+    /* speech is optional */
+  }
   play('tap')
 }

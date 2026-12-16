@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
+import { ResultBanner } from '../shared/kit'
 
 type Props = { onExit: () => void }
 
@@ -62,9 +63,12 @@ export default function HopscotchGame({ onExit }: Props) {
           ))}
         </div>
         {done && (
-          <button type="button" onClick={reset} className="mt-4 w-full rounded-2xl bg-[#c2410c] py-3 text-sm font-extrabold text-white">
-            Hop again
-          </button>
+          <>
+            <ResultBanner text={step >= COURSE.length ? `You hopped home with ${score} points` : `Out with ${score} points`} />
+            <button type="button" onClick={reset} className="mt-4 w-full rounded-2xl bg-[#c2410c] py-3 text-sm font-extrabold text-white">
+              Hop again
+            </button>
+          </>
         )}
       </div>
     </GameShell>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
-import { randomPick } from '../shared/kit'
+import { randomPick, ResultBanner } from '../shared/kit'
 import { EN_WORDS, TA_WORDS } from './words'
 
 type Props = { onExit: () => void }
@@ -88,9 +88,7 @@ export default function HangmanGame({ onExit }: Props) {
           </div>
           {(won || lost) && (
             <div className="mt-4">
-              <p className="rounded-2xl bg-ink px-4 py-3 text-sm font-extrabold text-[#fff7e9]">
-                {won ? 'You saved the word.' : `Out. The word was ${word}.`}
-              </p>
+              <ResultBanner text={won ? 'You saved the word.' : `Out. The word was ${word}.`} />
               <button type="button" onClick={() => start()} className="mt-3 w-full rounded-2xl bg-[#c2410c] py-3 text-sm font-extrabold text-white">
                 New word
               </button>

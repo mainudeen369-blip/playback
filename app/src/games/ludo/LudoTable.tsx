@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import WinnerCelebration from '../../components/WinnerCelebration'
 import Dice from '../shared/Dice'
 import LudoCanvas from './LudoCanvas'
 
-const COLORS = ['#e11d48', '#16a34a', '#ca8a04', '#1d4ed8', '#db2777', '#0f766e']
+const COLORS = ['#e11d48', '#16a34a', '#ca8a04', '#1d4ed8', '#9333ea', '#ea580c']
 const CORNER = [
   'bottom-1 left-1 items-start text-left',
   'top-1 right-1 items-end text-right',
@@ -31,6 +32,18 @@ type Props = {
   onRoll: () => void
   hint: string
   alert?: string
+  timer?: number | null
+  voiceOff?: boolean
+  muteLabel?: string
+  voiceOffLabel?: string
+  onMuteVoice?: () => void
+  celebration?: {
+    title: string
+    detail: string
+    actionLabel?: string
+    onAction?: () => void
+    waiting?: string
+  } | null
   footer?: ReactNode
 }
 
@@ -46,6 +59,12 @@ export default function LudoTable({
   onRoll,
   hint,
   alert,
+  timer = null,
+  voiceOff = false,
+  muteLabel = 'Turn off voice',
+  voiceOffLabel = 'Voice off',
+  onMuteVoice,
+  celebration = null,
   footer,
 }: Props) {
   const slot = useRef<HTMLDivElement>(null)
@@ -97,18 +116,47 @@ export default function LudoTable({
                 </div>
               ))
             : null}
-          {alert ? (
+          {alert && !celebration ? (
             <div
               role="alert"
-              className="absolute inset-x-4 top-1/2 z-20 -translate-y-1/2 rounded-2xl bg-[#211e37] px-3 py-3 text-center font-display text-2xl font-extrabold text-[#fff7e8] shadow-[0_12px_30px_#211e3755]"
+              className="pointer-events-none absolute inset-x-4 top-3 z-20 rounded-2xl border border-white/40 bg-[#211e37]/35 px-3 py-2 text-center shadow-[0_8px_20px_#211e3722] backdrop-blur-[2px]"
             >
-              {alert}
+              <p className="font-display text-xl font-extrabold text-white drop-shadow-[0_1px_2px_#211e37]">{alert}</p>
+              {onMuteVoice ? (
+                <button
+                  type="button"
+                  onClick={onMuteVoice}
+                  className="pointer-events-auto mt-1 rounded-full bg-white/80 px-3 py-1 text-[11px] font-extrabold text-[#211e37]"
+                >
+                  {voiceOff ? voiceOffLabel : muteLabel}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {celebration ? (
+            <div className="absolute inset-0 z-30 flex items-center justify-center rounded-[18px] bg-[#211e37]/22 p-3">
+              <WinnerCelebration
+                compact
+                title={celebration.title}
+                detail={celebration.detail}
+                actionLabel={celebration.actionLabel}
+                onAction={celebration.onAction}
+                waiting={celebration.waiting}
+              />
             </div>
           ) : null}
         </div>
       </div>
       <div className="flex shrink-0 flex-col items-center justify-center">
-        <div ref={diceBox} className="flex items-center justify-center gap-2">
+        <div ref={diceBox} className="flex flex-col items-center justify-center gap-1">
+          {timer != null ? (
+            <p
+              className={`rounded-full px-3 py-0.5 text-xs font-extrabold ${timer <= 5 ? 'bg-[#9f1239] text-white' : 'bg-[#211e37] text-[#fff7e8]'}`}
+              aria-live="polite"
+            >
+              {timer}s to roll
+            </p>
+          ) : null}
           <Dice
             compact
             value={diceFace}
