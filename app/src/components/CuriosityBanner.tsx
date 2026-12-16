@@ -6,7 +6,10 @@ const LINES = [
   'Can you bowl a golden duck?',
   'One page… six possible runs.',
   'Close the box. Steal another turn.',
-  'Pass the phone. Keep the secret.',
+  'Stone, paper, or scissors — throw together.',
+  'Say 20. Leave 21 for them.',
+  'Four discs in a line. One drop decides it.',
+  'Pass the phone. Act it without a word.',
   'Your childhood gang is one code away.',
 ]
 

@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import CuriosityBanner from '../../components/CuriosityBanner'
+import { CATALOG, FEATURED, gameIdByName, type CatalogGame, type HomeGameId } from '../../games/catalog'
 import { play, unlockAudio } from '../../lib/sound'
+
+export type { HomeGameId }
 
 const glyphs: Record<string, ReactNode> = {
   home: <><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/></>,
@@ -32,13 +35,8 @@ const categories = [
   { name: 'Board Games', icon: 'grid', color: 'bg-[#dceee5] text-[#235e53]' },
 ]
 
-const games = [
-  { name: 'Raja Rani', icon: 'crown', tone: 'bg-[#FFE8E5]', play: 'bg-[#C2410C]', category: 'Guessing Games', players: '4–6 Players', rules: 'Write Raja, Rani, Thief, and Police on four slips. Shuffle and draw one each. Only the Police may guess who is the Thief before everyone reveals.' },
-  { name: 'Finger Cricket', icon: 'cricket', tone: 'bg-[#E0F7F4]', play: 'bg-[#006A61]', category: 'Hand Games', players: '2 Players', rules: 'The batter and bowler show one to six fingers at the same time. Different numbers add the batter’s number to the score. Matching numbers mean out. Swap roles and chase the score.' },
-  { name: 'Book Cricket', icon: 'book', tone: 'bg-[#FFF3D1]', play: 'bg-[#9A5B00]', category: 'Paper Games', players: '2–4 Players', rules: 'Take turns opening a book to a random even-numbered page. The last digit counts as runs, except a zero means out. Swap turns and see who can score more.' },
-  { name: 'Dots & Boxes', icon: 'dots', tone: 'bg-[#FFEDE5]', play: 'bg-[#C2410C]', category: 'Board Games', players: '2–4 Players', rules: 'Take turns connecting two neighboring dots. Finish the fourth side of a box to claim it and take another turn. The player with the most boxes wins.' },
-]
-type Game = typeof games[number]
+const games = CATALOG
+type Game = CatalogGame
 type Tab = 'Home' | 'Games' | 'Friends' | 'Profile'
 type Panel = { type: 'game'; game: Game } | { type: 'create' | 'join' | 'daily' }
 
@@ -80,6 +78,14 @@ function GameArt({ kind }: { kind: string }) {
         {[28, 44, 60].map(y => [64, 80, 96].map(x => <circle key={`${x}-${y}`} cx={x} cy={y} r="2.2" fill={ink} stroke="none"/>))}
         <path d="m91 73 30-38 5 4-30 38-7 4z" fill="#bc92ed"/><path d="m89 81 2-8 5 4z" fill="#ffda94"/>
       </g>}
+      {!['crown', 'cricket', 'book', 'dots'].includes(kind) && (
+        <g>
+          <rect x="46" y="18" width="68" height="68" rx="16" fill="#fff7e8" stroke={ink} strokeWidth="2.4"/>
+          <text x="80" y="60" textAnchor="middle" fill={ink} fontSize="22" fontWeight="800" fontFamily="Nunito, sans-serif">
+            {kind.slice(0, 3).toUpperCase()}
+          </text>
+        </g>
+      )}
     </g>
   </svg>
 }
@@ -152,14 +158,6 @@ function RoomActions({ onOpenFriends }: { onOpenFriends?: (mode?: 'menu' | 'crea
   )
 }
 
-export type HomeGameId = 'raja-rani' | 'finger-cricket' | 'book-cricket' | 'dots-boxes'
-
-const gameIdByName: Record<string, HomeGameId> = {
-  'Raja Rani': 'raja-rani',
-  'Finger Cricket': 'finger-cricket',
-  'Book Cricket': 'book-cricket',
-  'Dots & Boxes': 'dots-boxes',
-}
 
 export default function App({
   onPlayGame,
@@ -238,7 +236,7 @@ export default function App({
 
           <section aria-label="Featured Games">
             <SectionTitle title="Featured Games" action={<button type="button" onClick={() => go('Games')} className="flex min-h-11 items-center gap-1 rounded-md pl-2 text-sm font-extrabold text-[#913a22]">View all <Icon name="right" size={15}/></button>}/>
-            <div className="grid grid-cols-2 gap-2.5">{games.map(game => <GameCard key={game.name} game={game} onClick={() => open({type: 'game', game})}/>)}</div>
+            <div className="grid grid-cols-2 gap-2.5">{FEATURED.map(game => <GameCard key={game.name} game={game} onClick={() => open({type: 'game', game})}/>)}</div>
           </section>
 
           <section aria-label="Game Categories">
