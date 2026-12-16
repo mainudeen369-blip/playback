@@ -258,26 +258,40 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
   return (
     <GameShell title={title} onExit={() => void leave()} points={user?.points} gameId={room.game} clockOn={playing} finished={finished} score={Number((match.scores as Record<string, number> | undefined)?.[user?.id || ''] || 0)} focus={boardFocus}>
       <section className={`pt-2 ${boardFocus ? 'space-y-3' : 'space-y-4'}`}>
-        <div className={`rounded-[18px] bg-[#211e37] text-center text-[#fff7e8] ${boardFocus ? 'p-3' : 'p-4'}`}>
-          <p className="text-xs font-bold tracking-[0.14em] text-[#ffd27c] uppercase">{title} · online</p>
-          <p className={`font-display font-extrabold tracking-[0.2em] ${boardFocus ? 'text-3xl' : 'text-5xl'}`}>{room.code}</p>
-          {boardFocus ? null : <p className="mt-2 break-all text-[11px] font-semibold text-[#ffd27c]">{roomJoinUrl(room.code)}</p>}
-          <div className="mt-3 flex flex-wrap justify-center gap-2">
-            <button type="button" className="min-h-10 rounded-full bg-[#ffa66e] px-4 text-sm font-extrabold text-[#2b2033]" onClick={() => {
-              void shareRoomInvite(room.code).then((how) => {
-                setShareNote(how === 'shared' ? 'Share sheet opened' : 'Join link copied')
-                window.setTimeout(() => setShareNote(''), 2000)
-              }).catch(() => { void copyRoomLink(room.code) })
-            }}>Share link</button>
-            <button type="button" className="min-h-10 rounded-full bg-white/15 px-4 text-sm font-extrabold text-white" onClick={() => {
+        {boardFocus ? (
+          <div className="flex items-center justify-between gap-2 rounded-[14px] bg-[#211e37] px-3 py-2 text-[#fff7e8]">
+            <div>
+              <p className="text-[10px] font-bold tracking-[0.14em] text-[#ffd27c] uppercase">{title} · online</p>
+              <p className="font-display text-xl font-extrabold tracking-[0.18em]">{room.code}</p>
+            </div>
+            <button type="button" className="min-h-10 rounded-full bg-white/15 px-3 text-xs font-extrabold text-white" onClick={() => {
               void navigator.clipboard.writeText(room.code).then(() => setShareNote('Code copied'))
+              window.setTimeout(() => setShareNote(''), 1600)
             }}>Copy code</button>
-            <button type="button" className="min-h-10 rounded-full bg-white/15 px-4 text-sm font-extrabold text-white" onClick={() => {
-              void navigator.clipboard.writeText(`Join my Playback ${title} room ${room.code}: ${roomJoinUrl(room.code)}`).then(() => setShareNote('Invite copied'))
-            }}>Copy invite</button>
           </div>
-          {shareNote ? <p className="mt-2 text-xs font-bold text-[#ffd27c]">{shareNote}</p> : null}
-        </div>
+        ) : (
+          <div className="rounded-[18px] bg-[#211e37] text-center text-[#fff7e8] p-4">
+            <p className="text-xs font-bold tracking-[0.14em] text-[#ffd27c] uppercase">{title} · online</p>
+            <p className="font-display text-5xl font-extrabold tracking-[0.2em]">{room.code}</p>
+            <p className="mt-2 break-all text-[11px] font-semibold text-[#ffd27c]">{roomJoinUrl(room.code)}</p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <button type="button" className="min-h-10 rounded-full bg-[#ffa66e] px-4 text-sm font-extrabold text-[#2b2033]" onClick={() => {
+                void shareRoomInvite(room.code).then((how) => {
+                  setShareNote(how === 'shared' ? 'Share sheet opened' : 'Join link copied')
+                  window.setTimeout(() => setShareNote(''), 2000)
+                }).catch(() => { void copyRoomLink(room.code) })
+              }}>Share link</button>
+              <button type="button" className="min-h-10 rounded-full bg-white/15 px-4 text-sm font-extrabold text-white" onClick={() => {
+                void navigator.clipboard.writeText(room.code).then(() => setShareNote('Code copied'))
+              }}>Copy code</button>
+              <button type="button" className="min-h-10 rounded-full bg-white/15 px-4 text-sm font-extrabold text-white" onClick={() => {
+                void navigator.clipboard.writeText(`Join my Playback ${title} room ${room.code}: ${roomJoinUrl(room.code)}`).then(() => setShareNote('Invite copied'))
+              }}>Copy invite</button>
+            </div>
+            {shareNote ? <p className="mt-2 text-xs font-bold text-[#ffd27c]">{shareNote}</p> : null}
+          </div>
+        )}
+        {boardFocus && shareNote ? <p className="text-center text-xs font-bold text-[#9A5B00]">{shareNote}</p> : null}
 
         {room.status === 'lobby' ? (
           <div className="rounded-[18px] border border-[#f0c48a] bg-[#fff3d1] px-3 py-3">
@@ -292,6 +306,40 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
           <p className="rounded-[16px] bg-[#fff3d1] px-3 py-2 text-center text-sm font-extrabold text-[#9A5B00]">
             {myTurn ? 'Your turn.' : `${turnName || 'Next player'} is playing.`} {String(match.message || '')}
           </p>
+        ) : null}
+
+        {room.status === 'lobby' ? (
+          <div className="sticky bottom-0 z-10 space-y-2 rounded-[18px] bg-[#f4e6cf]/95 py-2 md:static md:bg-transparent md:py-0">
+            {user?.id === room.hostId ? (
+              <button type="button" disabled={!enoughToStart} onClick={() => void start()} className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-base font-extrabold text-white disabled:opacity-50">
+                {enoughToStart ? `Start ${title}` : `Need ${minPlayers - room.players.length} more to start`}
+              </button>
+            ) : (
+              <p className="rounded-[14px] bg-white px-3 py-3 text-center text-sm font-extrabold text-[#594e60]">
+                {enoughToStart ? 'Enough players are in. Waiting for the host to start.' : `Waiting for ${minPlayers} players, then the host can start.`}
+              </p>
+            )}
+            <button type="button" onClick={() => void toggleReady()} className="min-h-11 w-full rounded-[14px] bg-[#006A61] text-sm font-extrabold text-white">
+              {me?.ready ? 'Ready · tap to undo' : 'I am ready'}
+            </button>
+          </div>
+        ) : null}
+
+        {playing || finished ? (
+          <div className={`space-y-3 ${boardFocus ? '' : 'rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] p-4'}`}>
+            {boardFocus ? null : <p className="text-sm font-extrabold">{String(match.message || (finished ? 'Match over' : 'Your move'))}</p>}
+            {match.winnerId ? <p className="font-display text-2xl font-extrabold">{room.players.find((p) => p.userId === match.winnerId)?.displayName || 'Winner'} wins</p> : null}
+            {board}
+            {finished ? (
+              user?.id === room.hostId ? (
+                <button type="button" disabled={busy} onClick={() => void rematch()} className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white disabled:opacity-50">
+                  Rematch same players
+                </button>
+              ) : (
+                <p className="text-center text-sm font-semibold text-[#594e60]">Waiting for the host to start a rematch with the same players.</p>
+              )
+            ) : null}
+          </div>
         ) : null}
 
         <ul className={`grid gap-2 ${boardFocus ? 'grid-cols-2 md:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}>
@@ -323,19 +371,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
         ) : null}
 
         {room.status === 'lobby' ? (
-          <div className="sticky bottom-0 z-10 space-y-3 rounded-[18px] bg-[#f4e6cf]/95 py-2 md:static md:bg-transparent md:py-0">
-            {user?.id === room.hostId ? (
-              <button type="button" disabled={!enoughToStart} onClick={() => void start()} className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-base font-extrabold text-white disabled:opacity-50">
-                {enoughToStart ? `Start ${title}` : `Need ${minPlayers - room.players.length} more to start`}
-              </button>
-            ) : (
-              <p className="rounded-[14px] bg-white px-3 py-3 text-center text-sm font-extrabold text-[#594e60]">
-                {enoughToStart ? 'Enough players are in. Waiting for the host to start.' : `Waiting for ${minPlayers} players, then the host can start.`}
-              </p>
-            )}
-            <button type="button" onClick={() => void toggleReady()} className="min-h-11 w-full rounded-[14px] bg-[#006A61] text-sm font-extrabold text-white">
-              {me?.ready ? 'Ready · tap to undo' : 'I am ready'}
-            </button>
+          <div className="space-y-2">
             <button type="button" onClick={() => setShowJoin((v) => !v)} className="min-h-11 w-full rounded-[14px] border border-[#cbb896] bg-white text-sm font-extrabold text-[#211e37]">
               {showJoin ? 'Hide join options' : 'Join a different room'}
             </button>
@@ -349,23 +385,6 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
               {showJoin ? 'Hide join options' : 'Join a different room'}
             </button>
             {showJoin ? joinPanel() : null}
-          </div>
-        ) : null}
-
-        {playing || finished ? (
-          <div className={`space-y-3 rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] ${boardFocus ? 'p-3 md:p-4' : 'p-4'}`}>
-            {boardFocus ? null : <p className="text-sm font-extrabold">{String(match.message || (finished ? 'Match over' : 'Your move'))}</p>}
-            {match.winnerId ? <p className="font-display text-2xl font-extrabold">{room.players.find((p) => p.userId === match.winnerId)?.displayName || 'Winner'} wins</p> : null}
-            {board}
-            {finished ? (
-              user?.id === room.hostId ? (
-                <button type="button" disabled={busy} onClick={() => void rematch()} className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white disabled:opacity-50">
-                  Rematch same players
-                </button>
-              ) : (
-                <p className="text-center text-sm font-semibold text-[#594e60]">Waiting for the host to start a rematch with the same players.</p>
-              )
-            ) : null}
           </div>
         ) : null}
 
@@ -554,22 +573,26 @@ function PlayBoard({
     const pos = (match.pos || {}) as Record<string, number>
     const positions = room.players.map((p) => Number(pos[p.userId] ?? 0))
     return (
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-          {room.players.map((p) => (
-            <p key={p.userId} className={`rounded-xl px-3 py-2 text-sm font-extrabold ${match.turnId === p.userId ? 'bg-[#fff3d1] text-[#9A5B00]' : 'bg-white'}`}>
-              {p.displayName}: square {pos[p.userId] ?? 0}
-            </p>
-          ))}
+      <div className="space-y-3 md:grid md:grid-cols-[minmax(0,1fr)_250px] md:items-start md:gap-5 md:space-y-0">
+        <SnakesCanvas positions={positions} roomy />
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3 md:block md:space-y-3">
+            <div className="min-w-0 flex-1 space-y-1">
+              {room.players.map((p) => (
+                <p key={p.userId} className={`truncate rounded-xl px-3 py-1.5 text-sm font-extrabold ${match.turnId === p.userId ? 'bg-[#fff3d1] text-[#9A5B00]' : 'bg-white'}`}>
+                  {p.displayName}: square {pos[p.userId] ?? 0}
+                </p>
+              ))}
+            </div>
+            <div className="flex shrink-0 justify-center [perspective:520px]">
+              <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
+            </div>
+          </div>
+          <p className="text-center text-xs font-bold text-[#594e60]">Ladders climb. Snakes slide. Land exactly on 100.</p>
+          <button type="button" disabled={disabled} onClick={() => void act({ type: 'roll' })} className="sticky bottom-2 z-10 min-h-12 w-full rounded-[14px] bg-[#15803D] text-sm font-extrabold text-white disabled:opacity-40 md:static">
+            {disabled ? 'Wait for your turn' : 'Roll dice'}
+          </button>
         </div>
-        <div className="flex justify-center [perspective:520px]">
-          <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
-        </div>
-        <SnakesCanvas positions={positions} />
-        <p className="text-center text-xs font-bold text-[#594e60]">Ladders climb. Snakes slide. Land exactly on 100.</p>
-        <button type="button" disabled={disabled} onClick={() => void act({ type: 'roll' })} className="min-h-12 w-full rounded-[14px] bg-[#15803D] text-sm font-extrabold text-white disabled:opacity-40">
-          {disabled ? 'Wait for your turn' : 'Roll dice'}
-        </button>
       </div>
     )
   }
@@ -588,18 +611,9 @@ function PlayBoard({
       return pos + dice <= 57
     }
     return (
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-          {room.players.map((p) => (
-            <p key={p.userId} className={`rounded-xl px-3 py-2 text-sm font-extrabold ${match.turnId === p.userId ? 'bg-[#fff3d1] text-[#9A5B00]' : 'bg-white'}`}>
-              {p.displayName}: {(tokens[p.userId] || []).filter((pos) => pos === 57).length}/4 home
-            </p>
-          ))}
-        </div>
-        <div className="flex justify-center [perspective:520px]">
-          <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
-        </div>
+      <div className="space-y-3 md:grid md:grid-cols-[minmax(0,1fr)_250px] md:items-start md:gap-5 md:space-y-0">
         <LudoCanvas
+          roomy
           tokens={boardTokens}
           turn={turn}
           canPick={canPick}
@@ -607,24 +621,38 @@ function PlayBoard({
             if (canPick(turn, index)) void act({ type: 'move', index })
           }}
         />
-        <p className="text-center text-xs font-bold text-[#594e60]">Roll a 6 to leave the yard. Tap a glowing token, or tap a token button.</p>
-        <div className="grid grid-cols-4 gap-2">
-          {(tokens[userId] || [-1, -1, -1, -1]).map((pos, index) => (
-            <button
-              key={index}
-              type="button"
-              disabled={!canPick(turn, index)}
-              onClick={() => void act({ type: 'move', index })}
-              className="min-h-12 rounded-[14px] bg-white text-xs font-extrabold disabled:opacity-40"
-            >
-              Token {index + 1}
-              <span className="block font-semibold text-[#594e60]">{pos === -1 ? 'Yard' : pos === 57 ? 'Home' : `Step ${pos}`}</span>
-            </button>
-          ))}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3 md:block md:space-y-3">
+            <div className="min-w-0 flex-1 space-y-1">
+              {room.players.map((p) => (
+                <p key={p.userId} className={`truncate rounded-xl px-3 py-1.5 text-sm font-extrabold ${match.turnId === p.userId ? 'bg-[#fff3d1] text-[#9A5B00]' : 'bg-white'}`}>
+                  {p.displayName}: {(tokens[p.userId] || []).filter((pos) => pos === 57).length}/4 home
+                </p>
+              ))}
+            </div>
+            <div className="flex shrink-0 justify-center [perspective:520px]">
+              <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
+            </div>
+          </div>
+          <p className="text-center text-xs font-bold text-[#594e60]">Roll a 6 to leave the yard. Tap a glowing token, or tap a token button.</p>
+          <div className="grid grid-cols-4 gap-2">
+            {(tokens[userId] || [-1, -1, -1, -1]).map((pos, index) => (
+              <button
+                key={index}
+                type="button"
+                disabled={!canPick(turn, index)}
+                onClick={() => void act({ type: 'move', index })}
+                className="min-h-12 rounded-[14px] bg-white text-xs font-extrabold disabled:opacity-40"
+              >
+                Token {index + 1}
+                <span className="block font-semibold text-[#594e60]">{pos === -1 ? 'Yard' : pos === 57 ? 'Home' : `Step ${pos}`}</span>
+              </button>
+            ))}
+          </div>
+          <button type="button" disabled={disabled || dice != null} onClick={() => void act({ type: 'roll' })} className="sticky bottom-2 z-10 min-h-12 w-full rounded-[14px] bg-[#1D4ED8] text-sm font-extrabold text-white disabled:opacity-40 md:static">
+            {dice != null ? `Rolled ${dice}. Tap a token.` : disabled ? 'Wait for your turn' : 'Roll dice'}
+          </button>
         </div>
-        <button type="button" disabled={disabled || dice != null} onClick={() => void act({ type: 'roll' })} className="min-h-12 w-full rounded-[14px] bg-[#1D4ED8] text-sm font-extrabold text-white disabled:opacity-40">
-          {dice != null ? `Rolled ${dice}. Tap a token.` : disabled ? 'Wait for your turn' : 'Roll dice'}
-        </button>
       </div>
     )
   }

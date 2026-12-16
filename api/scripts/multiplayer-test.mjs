@@ -69,7 +69,7 @@ function sleep(ms) {
 }
 
 async function waitHealth() {
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 80; i += 1) {
     try {
       const res = await fetch(`${base}/health`)
       if (res.ok) return
