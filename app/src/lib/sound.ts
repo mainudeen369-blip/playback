@@ -110,6 +110,8 @@ export type Sfx =
   | 'six'
   | 'home'
   | 'capture'
+  | 'climb'
+  | 'slide'
 
 export function play(sfx: Sfx) {
   switch (sfx) {
@@ -199,6 +201,21 @@ export function play(sfx: Sfx) {
         { freq: 392, dur: 0.08, type: 'sine', gain: 0.06 },
         { freq: 523, dur: 0.1, type: 'sine', gain: 0.07, delay: 0.08 },
         { freq: 784, dur: 0.16, type: 'triangle', gain: 0.08, delay: 0.16 },
+      ])
+      break
+    case 'climb':
+      beep([
+        { freq: 392, dur: 0.08, type: 'triangle', gain: 0.06 },
+        { freq: 523, dur: 0.08, type: 'triangle', gain: 0.06, delay: 0.08 },
+        { freq: 659, dur: 0.12, type: 'triangle', gain: 0.07, delay: 0.16 },
+      ])
+      break
+    case 'slide':
+      noiseBurst(0.22, 0.06, 0, 700)
+      beep([
+        { freq: 420, dur: 0.1, type: 'sine', gain: 0.05 },
+        { freq: 260, dur: 0.16, type: 'sine', gain: 0.05, delay: 0.08 },
+        { freq: 160, dur: 0.18, type: 'triangle', gain: 0.04, delay: 0.16 },
       ])
       break
     case 'capture':

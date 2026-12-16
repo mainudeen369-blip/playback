@@ -3,8 +3,8 @@ import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
 import Dice, { useDiceRoll } from '../shared/Dice'
 import { ModeSetup, ResultBanner, type PlayMode } from '../shared/kit'
-import BoardArt from './BoardArt'
-import { JUMPS, cellAt, tokenPos } from './path'
+import SnakesCanvas, { CLIMB_MS, HOP_MS, SLIDE_MS } from './SnakesCanvas'
+import { JUMPS } from './path'
 
 type Props = { onExit: () => void }
 
@@ -51,12 +51,13 @@ export default function SnakesLaddersGame({ onExit }: Props) {
     }
     const step = to > from ? 1 : -1
     for (let n = from + step; step > 0 ? n <= to : n >= to; n += step) {
-      await wait(90)
+      play('hop')
       setShown((prev) => {
         const next = [...prev]
         next[who] = n
         return next
       })
+      await wait(HOP_MS + 20)
     }
   }
 
@@ -74,18 +75,22 @@ export default function SnakesLaddersGame({ onExit }: Props) {
     await walk(who, current[who], raw)
     const landed = JUMPS[raw] ?? raw
     if (landed !== raw) {
-      await wait(180)
-      await walk(who, raw, landed)
+      await wait(160)
+      play(landed > raw ? 'climb' : 'slide')
+      setShown((prev) => {
+        const next = [...prev]
+        next[who] = landed
+        return next
+      })
+      await wait(landed > raw ? CLIMB_MS + 40 : SLIDE_MS + 40)
     }
     const next = [...current]
     next[who] = landed
     setPos(next)
     setShown(next)
     if (landed > raw) {
-      play('score')
       setMsg(`${labels[who]} rolled ${n}, climbed ${raw} → ${landed}`)
     } else if (landed < raw) {
-      play('out')
       setMsg(`${labels[who]} rolled ${n}, snake ${raw} → ${landed}`)
     } else {
       setMsg(`${labels[who]} rolled ${n}, now on ${landed}`)
@@ -102,7 +107,6 @@ export default function SnakesLaddersGame({ onExit }: Props) {
   function roll() {
     if (!started || winner != null || busy || diceRoll.rolling) return
     unlockAudio()
-    play('tick')
     setBusy(true)
     diceRoll.spin((n) => {
       void finishRoll(n)
@@ -111,7 +115,7 @@ export default function SnakesLaddersGame({ onExit }: Props) {
 
   useEffect(() => {
     if (!started || mode !== 'computer' || turn !== 1 || winner != null || busy) return
-    const t = window.setTimeout(() => roll(), 480)
+    const t = window.setTimeout(() => roll(), 520)
     return () => window.clearTimeout(t)
   }, [started, mode, turn, winner, busy, pos])
 
@@ -131,53 +135,29 @@ export default function SnakesLaddersGame({ onExit }: Props) {
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (
         <div className="pt-2">
-          <p className="text-center text-sm font-bold">{msg}</p>
-          <p className="text-center text-xs font-extrabold text-[#913a22]">
-            {names[0]} {pos[0]} · {names[1]} {pos[1]}
-          </p>
-          <div className="mt-3 flex justify-center">
+          <div className="grid grid-cols-2 gap-2">
+            {names.map((name, slot) => (
+              <div
+                key={name + slot}
+                className={`rounded-2xl px-3 py-2 text-center shadow-sm ${turn === slot && winner == null ? 'ring-2 ring-[#f59e0b] shadow-[0_0_18px_#f59e0b55]' : ''} ${slot === 0 ? 'bg-[linear-gradient(180deg,#fecdd3,#fb7185)] text-[#7f1d1d]' : 'bg-[linear-gradient(180deg,#99f6e4,#2dd4bf)] text-[#134e4a]'}`}
+              >
+                <p className="text-xs font-extrabold">{name}</p>
+                <p className="font-display text-lg font-extrabold">Square {pos[slot]}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-center text-sm font-extrabold text-[#7c2d12]">{msg}</p>
+          <div className="mt-3 flex justify-center [perspective:520px]">
             <Dice value={diceRoll.face} rolling={diceRoll.rolling} />
           </div>
-          <div className="relative mx-auto mt-3 aspect-square w-full max-w-[340px] overflow-hidden rounded-xl bg-[#fff4de] p-1 ring-1 ring-ink/15 md:max-w-[480px] lg:max-w-[560px]">
-            <div className="grid h-full grid-cols-10 grid-rows-10 gap-px">
-              {Array.from({ length: 100 }, (_, i) => {
-                const n = i + 1
-                const { row, col } = cellAt(n)
-                const jump = JUMPS[n]
-                return (
-                  <div
-                    key={n}
-                    style={{ gridRow: row + 1, gridColumn: col + 1 }}
-                    className={`grid place-items-center text-[8px] font-extrabold lg:text-[11px] ${jump ? (jump > n ? 'bg-[#d9f2ea]' : 'bg-[#ffd8d2]') : 'bg-[#fffaf1]'}`}
-                  >
-                    {n}
-                  </div>
-                )
-              })}
-            </div>
-            <BoardArt />
-            {shown.map((square, slot) => {
-              const spot = tokenPos(square, slot)
-              return (
-                <span
-                  key={slot}
-                  className="board-token absolute z-10 size-3.5 rounded-full ring-2 ring-white lg:size-5"
-                  style={{
-                    left: spot.left,
-                    top: spot.top,
-                    background: slot === 0 ? '#c2410c' : '#006A61',
-                  }}
-                />
-              )
-            })}
-          </div>
-          <p className="mt-2 text-center text-[11px] font-bold text-[#594e60]">Ladders climb. Snakes slide down.</p>
+          <SnakesCanvas positions={shown} />
+          <p className="mt-2 text-center text-[11px] font-bold text-[#594e60]">Walk the squares. Ladders lift you up. Snakes slide you down.</p>
           {winner == null && (mode === 'friend' || turn === 0) && (
             <button
               type="button"
               onClick={roll}
               disabled={busy || diceRoll.rolling}
-              className="mt-4 w-full rounded-2xl bg-[#c2410c] py-3 text-sm font-extrabold text-white disabled:opacity-40"
+              className="mt-4 w-full rounded-2xl bg-[linear-gradient(180deg,#fb7185,#b91c1c)] py-3 text-sm font-extrabold text-white shadow-[0_7px_0_#7f1d1d,0_12px_24px_#7f1d1d44] disabled:opacity-40"
             >
               Roll dice
             </button>
@@ -185,7 +165,7 @@ export default function SnakesLaddersGame({ onExit }: Props) {
           {winner != null && (
             <>
               <ResultBanner text={`${names[winner]} reached 100.`} />
-              <button type="button" onClick={start} className="mt-3 w-full rounded-2xl bg-[#c2410c] py-3 text-sm font-extrabold text-white">
+              <button type="button" onClick={start} className="mt-3 w-full rounded-2xl bg-[#b91c1c] py-3 text-sm font-extrabold text-white">
                 Play again
               </button>
             </>
