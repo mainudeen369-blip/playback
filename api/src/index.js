@@ -30,6 +30,8 @@ import {
   getRoom,
   joinRoom,
   leaveRoom,
+  rematchRoom,
+  setReady,
   nextRound,
   openChit,
   passTurn,
@@ -162,6 +164,20 @@ app.post('/api/rooms/:code/start', requireUser, (req, res) => {
 
 app.post('/api/rooms/:code/action', requireUser, (req, res) => {
   const result = applyRoomAction(req.params.code, req.user.id, req.body || {})
+  if (result.error) return res.status(400).json(result)
+  emitRoom(result.room.code)
+  res.json({ room: getRoom(result.room.code, req.user.id) })
+})
+
+app.post('/api/rooms/:code/ready', requireUser, (req, res) => {
+  const result = setReady(req.params.code, req.user.id, req.body?.ready !== false)
+  if (result.error) return res.status(400).json(result)
+  emitRoom(result.room.code)
+  res.json({ room: getRoom(result.room.code, req.user.id) })
+})
+
+app.post('/api/rooms/:code/rematch', requireUser, (req, res) => {
+  const result = rematchRoom(req.params.code, req.user.id)
   if (result.error) return res.status(400).json(result)
   emitRoom(result.room.code)
   res.json({ room: getRoom(result.room.code, req.user.id) })

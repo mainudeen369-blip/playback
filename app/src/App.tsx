@@ -14,6 +14,7 @@ import DotsBoxesGame from './games/dotsBoxes/DotsBoxesGame'
 import FingerCricketGame from './games/fingerCricket/FingerCricketGame'
 import Game21 from './games/game21/Game21'
 import OnlineMatch from './games/OnlineMatch'
+import OnlineSetup from './games/OnlineSetup'
 import HangmanGame from './games/hangman/HangmanGame'
 import HopscotchGame from './games/hopscotch/HopscotchGame'
 import KhoKhoGame from './games/khoKho/KhoKhoGame'
@@ -29,7 +30,7 @@ import { useLanguage } from './i18n/LanguageContext'
 import { clearJoinCodeFromUrl, readJoinCodeFromUrl } from './lib/roomLink'
 import type { Room } from './api/client'
 
-type Screen = 'home' | HomeGameId | 'friends' | 'admin' | 'online'
+type Screen = 'home' | HomeGameId | 'friends' | 'admin' | 'online' | 'online-setup'
 type GameProps = { onExit: () => void }
 
 const LOCAL_GAMES: Partial<Record<HomeGameId, ComponentType<GameProps>>> = {
@@ -61,6 +62,7 @@ export default function App() {
   const [rajaRoom, setRajaRoom] = useState<Room | null>(null)
   const [onlineRoom, setOnlineRoom] = useState<Room | null>(null)
   const [friendGame, setFriendGame] = useState('raja-rani')
+  const [onlineGame, setOnlineGame] = useState<HomeGameId>('ludo')
 
   useEffect(() => {
     if (!user) return
@@ -100,10 +102,22 @@ export default function App() {
     setScreen('online')
   }
 
+  if (screen === 'online-setup') {
+    return (
+      <OnlineSetup
+        game={onlineGame}
+        onExit={() => setScreen('home')}
+        onEnterRoom={enterRoom}
+      />
+    )
+  }
+
   if (screen === 'online' && onlineRoom) {
     return (
       <OnlineMatch
+        key={onlineRoom.code}
         room={onlineRoom}
+        onSwitchRoom={enterRoom}
         onExit={() => {
           setOnlineRoom(null)
           setScreen('home')
@@ -115,7 +129,9 @@ export default function App() {
   if (screen === 'raja-rani') {
     return (
       <RajaRaniGame
+        key={rajaRoom?.code || 'raja-menu'}
         initialRoom={rajaRoom}
+        onSwitchRoom={enterRoom}
         onExit={() => {
           setRajaRoom(null)
           setScreen('home')
@@ -160,11 +176,8 @@ export default function App() {
     <Home
       onPlayGame={playGame}
       onPlayOnline={(id) => {
-        void import('./api/client').then(({ api }) =>
-          api.createRoom(1, id).then(({ room }) => enterRoom(room)).catch((err: unknown) => {
-            window.alert(err instanceof Error ? err.message : 'Could not create online room')
-          }),
-        )
+        setOnlineGame(id)
+        setScreen('online-setup')
       }}
       onOpenFriends={(mode = 'menu', game) => {
         if (game) setFriendGame(game)

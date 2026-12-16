@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import { api, type Room } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
-import { copyRoomLink, roomJoinUrl, shareRoomInvite } from '../lib/roomLink'
+import { copyRoomLink, readRoomCode, roomJoinUrl, shareRoomInvite } from '../lib/roomLink'
 import { play, unlockAudio } from '../lib/sound'
 import { CATALOG } from './catalog'
 import GameShell from './GameShell'
@@ -13,6 +13,7 @@ type Match = Record<string, unknown>
 type Props = {
   room: Room
   onExit: () => void
+  onSwitchRoom?: (room: Room) => void
 }
 
 function token() {
@@ -32,7 +33,11 @@ function secondsLeft(until?: number | null, now = Date.now()) {
   return Math.max(0, Math.ceil((until - now) / 1000))
 }
 
-export default function OnlineMatch({ room: initial, onExit }: Props) {
+function cleanCode(value: string) {
+  return readRoomCode(value) || value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)
+}
+
+export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Props) {
   const { user } = useAuth()
   const [room, setRoom] = useState(initial)
   const [error, setError] = useState('')
@@ -43,6 +48,8 @@ export default function OnlineMatch({ room: initial, onExit }: Props) {
   const [power, setPower] = useState(60)
   const [timing, setTiming] = useState(50)
   const [shareNote, setShareNote] = useState('')
+  const [joinCode, setJoinCode] = useState('')
+  const [busy, setBusy] = useState(false)
   const match = (room.payload.match || {}) as Match
   const maxPlayers = room.limits?.max || room.maxPlayers || MATCH_MAX_PLAYERS
   const minPlayers = room.limits?.min || minPlayersFor(room.game)
@@ -108,6 +115,120 @@ export default function OnlineMatch({ room: initial, onExit }: Props) {
     }
   }
 
+  async function toggleReady() {
+    setError('')
+    try {
+      const res = await api.setReady(room.code, !me?.ready)
+      setRoom(res.room)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update ready')
+    }
+  }
+
+  async function rematch() {
+    setError('')
+    setBusy(true)
+    try {
+      const res = await api.rematchRoom(room.code)
+      setRoom(res.room)
+      play('join')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not rematch')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function joinAnother(next = joinCode) {
+    const cleaned = cleanCode(next)
+    if (cleaned.length < 4) {
+      setError('Enter the other room code')
+      return
+    }
+    if (cleaned === room.code) {
+      setError('You are already in this room')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const { room: nextRoom } = await api.joinRoom(cleaned)
+      if (room.status === 'lobby' || room.status === 'closed' || finished || room.status === 'result') {
+        try {
+          await api.leaveRoom(room.code)
+        } catch {
+          /* already in the new room */
+        }
+      }
+      play('join')
+      if (onSwitchRoom) onSwitchRoom(nextRoom)
+      else setRoom(nextRoom)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not join that room')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function createNewRoom() {
+    setBusy(true)
+    setError('')
+    try {
+      if (room.status === 'lobby' || room.status === 'closed' || finished || room.status === 'result') {
+        try {
+          await api.leaveRoom(room.code)
+        } catch {
+          /* create anyway */
+        }
+      }
+      const { room: nextRoom } = await api.createRoom(1, room.game)
+      play('join')
+      if (onSwitchRoom) onSwitchRoom(nextRoom)
+      else setRoom(nextRoom)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create a new room')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function pasteCode() {
+    try {
+      const text = await navigator.clipboard.readText()
+      setJoinCode(cleanCode(text))
+    } catch {
+      setError('Paste the code into the box')
+    }
+  }
+
+  const canSwitchRoom = room.status === 'lobby' || room.status === 'closed' || finished || room.status === 'result'
+
+  function joinPanel() {
+    if (!canSwitchRoom) return null
+    return (
+      <div className="rounded-[18px] border border-[#e5d8c5] bg-white p-3">
+        <p className="mb-2 text-xs font-bold tracking-wide text-[#594e60] uppercase">Join a different room</p>
+        <div className="flex gap-2">
+          <input
+            value={joinCode}
+            onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+            placeholder="ABCD"
+            className="min-h-12 flex-1 rounded-[14px] border border-[#cbb896] bg-[#fffaf1] px-3 text-center font-mono text-lg tracking-[0.25em] uppercase"
+          />
+          <button type="button" disabled={busy || cleanCode(joinCode).length < 4} onClick={() => void joinAnother()} className="min-h-12 rounded-[14px] bg-[#006A61] px-4 text-sm font-extrabold text-white disabled:opacity-50">
+            Join
+          </button>
+        </div>
+        <button type="button" onClick={() => void pasteCode()} className="mt-2 min-h-11 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-white">
+          Paste code or link
+        </button>
+        <button type="button" disabled={busy} onClick={() => void createNewRoom()} className="mt-2 min-h-11 w-full rounded-[14px] border border-[#cbb896] bg-[#fff9ef] text-sm font-extrabold text-[#211e37] disabled:opacity-50">
+          Create a new room
+        </button>
+      </div>
+    )
+  }
+
   const title = gameName(room.game)
   const gracePlayers = room.players.filter((p) => p.graceUntil && !p.lost)
 
@@ -133,6 +254,9 @@ export default function OnlineMatch({ room: initial, onExit }: Props) {
             <button type="button" className="min-h-10 rounded-full bg-white/15 px-4 text-sm font-extrabold text-white" onClick={() => {
               void navigator.clipboard.writeText(room.code).then(() => setShareNote('Code copied'))
             }}>Copy code</button>
+            <button type="button" className="min-h-10 rounded-full bg-white/15 px-4 text-sm font-extrabold text-white" onClick={() => {
+              void navigator.clipboard.writeText(`Join my Playback ${title} room ${room.code}: ${roomJoinUrl(room.code)}`).then(() => setShareNote('Invite copied'))
+            }}>Copy invite</button>
           </div>
           {shareNote ? <p className="mt-2 text-xs font-bold text-[#ffd27c]">{shareNote}</p> : null}
         </div>
@@ -143,7 +267,7 @@ export default function OnlineMatch({ room: initial, onExit }: Props) {
               {p.displayName}
               {p.userId === user?.id ? ' (you)' : ''}
               {p.userId === room.hostId ? ' · host' : ''}
-              {p.lost ? ` · lost${p.lostReason ? ` (${p.lostReason})` : ''}` : p.graceUntil ? ` · reconnect in ${secondsLeft(p.graceUntil, now)}s` : p.connected ? ' · connected' : ' · waiting'}
+              {p.lost ? ` · lost${p.lostReason ? ` (${p.lostReason})` : ''}` : p.graceUntil ? ` · reconnect in ${secondsLeft(p.graceUntil, now)}s` : room.status === 'lobby' ? (p.ready || p.userId === room.hostId ? ' · ready' : ' · not ready') : p.connected ? ' · connected' : ' · waiting'}
             </li>
           ))}
           {room.status === 'lobby'
@@ -179,14 +303,29 @@ export default function OnlineMatch({ room: initial, onExit }: Props) {
             ) : (
               <p className="text-center text-sm font-semibold text-[#594e60]">Waiting for the host to start.</p>
             )}
+            <button type="button" onClick={() => void toggleReady()} className="min-h-12 w-full rounded-[14px] bg-[#006A61] text-sm font-extrabold text-white">
+              {me?.ready ? 'Ready · tap to undo' : 'I am ready'}
+            </button>
+            {joinPanel()}
           </div>
         ) : null}
+
+        {canSwitchRoom && room.status !== 'lobby' ? joinPanel() : null}
 
         {playing || finished ? (
           <div className="space-y-3 rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] p-4">
             <p className="text-sm font-extrabold">{String(match.message || (finished ? 'Match over' : 'Your move'))}</p>
             {match.winnerId ? <p className="font-display text-2xl font-extrabold">{room.players.find((p) => p.userId === match.winnerId)?.displayName || 'Winner'} wins</p> : null}
             {board}
+            {finished ? (
+              user?.id === room.hostId ? (
+                <button type="button" disabled={busy} onClick={() => void rematch()} className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white disabled:opacity-50">
+                  Rematch same players
+                </button>
+              ) : (
+                <p className="text-center text-sm font-semibold text-[#594e60]">Waiting for the host to start a rematch with the same players.</p>
+              )
+            ) : null}
           </div>
         ) : null}
 

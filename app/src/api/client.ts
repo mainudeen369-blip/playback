@@ -72,6 +72,7 @@ export type RoomPlayer = {
   left?: boolean
   graceUntil?: number | null
   lostReason?: string | null
+  ready?: boolean
 }
 
 export type Room = {
@@ -153,6 +154,13 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(action),
     }),
+  setReady: (code: string, ready: boolean) =>
+    request<{ room: Room }>(`/api/rooms/${code}/ready`, {
+      method: 'POST',
+      body: JSON.stringify({ ready }),
+    }),
+  rematchRoom: (code: string) =>
+    request<{ room: Room }>(`/api/rooms/${code}/rematch`, { method: 'POST' }),
   leaveRoom: (code: string) =>
     request<{ room: Room | null; left: boolean; lobby?: boolean }>(`/api/rooms/${code}/leave`, {
       method: 'POST',

@@ -7,17 +7,17 @@ import PointsPopup from '../../components/PointsPopup'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { roleHint, roleLabel } from '../../i18n/translations'
 import { listBoard, recordBoard, type BoardEntry } from '../../lib/leaderboard'
-import { copyRoomLink, roomJoinUrl, shareRoomInvite } from '../../lib/roomLink'
+import { copyRoomLink, readRoomCode, roomJoinUrl, shareRoomInvite } from '../../lib/roomLink'
 import { play, unlockAudio } from '../../lib/sound'
 import { useMatchClock } from '../shared/clock'
 import { accuserRole, dealPlayers, findByRole } from './logic'
 import PaperChit from './PaperChit'
 import { MAX_PLAYERS, MIN_PLAYERS, ROLE_POINTS, roundPoints, type Phase, type Player, type Role } from './types'
 
-type Props = { onExit: () => void; initialRoom?: Room | null }
+type Props = { onExit: () => void; initialRoom?: Room | null; onSwitchRoom?: (room: Room) => void }
 type Mode = 'menu' | 'local' | 'online'
 
-export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
+export default function RajaRaniGame({ onExit, initialRoom = null, onSwitchRoom }: Props) {
   const { user, refresh } = useAuth()
   const { lang, t } = useLanguage()
   const [mode, setMode] = useState<Mode>(initialRoom ? 'online' : 'menu')
@@ -250,12 +250,61 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
     }
   }
 
-  async function joinOnline() {
+  async function joinOnline(nextCode = joinCode) {
     setError('')
+    const code = readRoomCode(nextCode)
+    if (code.length < 4) {
+      setError('Enter the room code from your friend')
+      return
+    }
     try {
-      const { room: next } = await api.joinRoom(joinCode.trim().toUpperCase())
+      const { room: next } = await api.joinRoom(code)
+      if (room?.code && room.code !== next.code && (room.status === 'lobby' || room.status === 'closed' || room.status === 'result')) {
+        try {
+          await api.leaveRoom(room.code)
+        } catch {
+          /* already in the new room */
+        }
+      }
+      if (next.game !== 'raja-rani' && onSwitchRoom) {
+        onSwitchRoom(next)
+        return
+      }
       setMode('online')
       applyOnlineRoom(next)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed')
+    }
+  }
+
+  async function pasteJoinCode() {
+    try {
+      const text = await navigator.clipboard.readText()
+      setJoinCode(readRoomCode(text))
+    } catch {
+      setError('Paste the code into the box')
+    }
+  }
+
+  async function toggleReady() {
+    if (!room) return
+    setError('')
+    try {
+      const me = room.players.find((p) => p.userId === user?.id)
+      const { room: next } = await api.setReady(room.code, !me?.ready)
+      applyOnlineRoom(next)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed')
+    }
+  }
+
+  async function rematchOnline() {
+    if (!room) return
+    setError('')
+    try {
+      const { room: next } = await api.rematchRoom(room.code)
+      applyOnlineRoom(next)
+      setPopupPoints(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed')
     }
@@ -394,6 +443,9 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
                   {t('joinRoom')}
                 </button>
               </div>
+              <button type="button" onClick={() => void pasteJoinCode()} className="min-h-11 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-white">
+                Paste code or link
+              </button>
               {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
             </section>
           )}
@@ -530,7 +582,7 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
                       {p.displayName}
                       {p.userId === user?.id ? ' (you)' : ''}
                       {p.userId === room.hostId ? ` · ${t('host')}` : ''}
-                      {p.lost ? ' · lost' : p.graceUntil ? ` · reconnect in ${Math.max(0, Math.ceil((p.graceUntil - now) / 1000))}s` : ''}
+                      {p.lost ? ' · lost' : p.graceUntil ? ` · reconnect in ${Math.max(0, Math.ceil((p.graceUntil - now) / 1000))}s` : p.ready || p.userId === room.hostId ? ' · ready' : ' · not ready'}
                     </li>
                   ))}
                   {Array.from({ length: Math.max(0, MAX_PLAYERS - room.players.length) }).map((_, i) => (
@@ -582,6 +634,26 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
                   Waiting for the host to start once 4 to 6 players are in…
                 </p>
               )}
+              <button type="button" onClick={() => void toggleReady()} className="min-h-12 w-full rounded-[14px] bg-[#006A61] text-sm font-extrabold text-white">
+                {room.players.find((p) => p.userId === user?.id)?.ready ? 'Ready · tap to undo' : 'I am ready'}
+              </button>
+              <div className="rounded-[18px] border border-[#e5d8c5] bg-white p-3">
+                <p className="mb-2 text-xs font-bold tracking-wide text-[#594e60] uppercase">Join a different room</p>
+                <div className="flex gap-2">
+                  <input
+                    value={joinCode}
+                    onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                    placeholder="ABCD"
+                    className="min-h-12 flex-1 rounded-[14px] border border-[#cbb896] bg-[#fffaf1] px-3 text-center font-mono text-lg tracking-[0.25em] uppercase"
+                  />
+                  <button type="button" disabled={readRoomCode(joinCode).length < 4} onClick={() => void joinOnline()} className="min-h-12 rounded-[14px] bg-[#006A61] px-4 text-sm font-extrabold text-white disabled:opacity-50">
+                    Join
+                  </button>
+                </div>
+                <button type="button" onClick={() => void pasteJoinCode()} className="mt-2 min-h-11 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-white">
+                  Paste code or link
+                </button>
+              </div>
               <button type="button" onClick={() => void leaveOnline()} className="min-h-12 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-[#fff7e9]">
                 Leave room
               </button>
@@ -764,7 +836,19 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
                   Start round {localRound + 1}
                 </button>
               ) : null}
-              {(mode === 'local' ? localRound >= roundsTotal : room?.payload.matchComplete || !room?.payload.betweenRounds) && (
+              {mode === 'online' && room?.payload.matchComplete && user?.id === room?.hostId ? (
+                <button
+                  type="button"
+                  onClick={() => void rematchOnline()}
+                  className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white"
+                >
+                  Rematch same players
+                </button>
+              ) : null}
+              {mode === 'online' && room?.payload.matchComplete && user?.id !== room?.hostId ? (
+                <p className="text-center text-sm font-semibold text-[#594e60]">Waiting for the host to start a rematch with the same players.</p>
+              ) : null}
+              {(mode === 'local' ? localRound >= roundsTotal : Boolean(room?.payload.matchComplete)) && (
                 <button
                   type="button"
                   onClick={() => {

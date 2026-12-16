@@ -81,7 +81,7 @@ export function createRoom(hostId, options = {}) {
       round: 1,
       roundResults: [],
       presence: {
-        [hostId]: { connected: false, lost: false, left: false, graceUntil: null, reason: null },
+        [hostId]: { connected: false, lost: false, left: false, graceUntil: null, reason: null, ready: false },
       },
     },
     created_at: new Date().toISOString(),
@@ -136,7 +136,7 @@ export function joinRoom(code, userId) {
       ...(row.payload || {}),
       presence: {
         ...(row.payload?.presence || {}),
-        [userId]: { connected: false, lost: false, left: false, graceUntil: null, reason: null },
+        [userId]: { connected: false, lost: false, left: false, graceUntil: null, reason: null, ready: false },
       },
     },
   })
@@ -183,6 +183,7 @@ export function getRoom(code, viewerId = null) {
       left: !!seat.left,
       graceUntil: seat.graceUntil || null,
       lostReason: seat.reason || null,
+      ready: !!seat.ready,
     }
   })
   const payload = { ...(fresh.payload || {}) }
@@ -330,6 +331,65 @@ export function forfeitPlayer(code, userId, reason) {
     }
   }
   return { room: getRoom(code) }
+}
+
+export function setReady(code, userId, ready) {
+  const row = getRoomRow(code)
+  if (!row) return { error: 'Room not found' }
+  if (row.status !== 'lobby') return { error: 'Ready is only for the lobby' }
+  const players = getRoomPlayers(row.code)
+  if (!players.some((p) => p.user_id === userId)) return { error: 'Not in this room' }
+  const presence = {
+    ...(row.payload?.presence || {}),
+    [userId]: {
+      ...(row.payload?.presence?.[userId] || {}),
+      ready: Boolean(ready),
+    },
+  }
+  saveRoomRow({ ...row, payload: { ...(row.payload || {}), presence } })
+  return { room: getRoom(row.code, userId) }
+}
+
+export function rematchRoom(code, userId) {
+  const row = getRoomRow(code)
+  if (!row) return { error: 'Room not found' }
+  if (row.host_id !== userId) return { error: 'Only host can start a rematch' }
+  const finished = row.status === 'finished' || row.status === 'result' || row.payload?.matchComplete
+  if (!finished) return { error: 'Rematch is available after the match ends' }
+  const presence = {}
+  for (const player of getRoomPlayers(row.code)) {
+    const seat = row.payload?.presence?.[player.user_id] || {}
+    presence[player.user_id] = {
+      ...seat,
+      lost: false,
+      left: false,
+      graceUntil: null,
+      reason: null,
+      ready: false,
+    }
+    saveRoomPlayer({ ...player, role: null, opened: 0 })
+  }
+  saveRoomRow({
+    ...row,
+    status: 'lobby',
+    payload: {
+      ...(row.payload || {}),
+      presence,
+      match: null,
+      turnIndex: 0,
+      accusation: null,
+      caught: null,
+      round: 1,
+      roundResults: [],
+      betweenRounds: false,
+      matchComplete: false,
+      forfeit: false,
+      forfeitReason: null,
+      resultPoints: null,
+      lastUnfoldPoints: null,
+    },
+  })
+  return { room: getRoom(row.code, userId) }
 }
 
 export function leaveRoom(code, userId) {

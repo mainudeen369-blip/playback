@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { CATALOG } from '../games/catalog'
 import GameShell from '../games/GameShell'
 import { MATCH_MAX_PLAYERS, minPlayersFor } from '../games/matchLimits'
+import { readRoomCode } from '../lib/roomLink'
 import { play, unlockAudio } from '../lib/sound'
 
 type Props = {
@@ -61,7 +62,7 @@ export default function FriendsLobby({
   }
 
   async function joinAndEnter(code = joinCode) {
-    const cleaned = code.trim().toUpperCase()
+    const cleaned = readRoomCode(code)
     if (cleaned.length < 4) {
       setError('Enter the 4-character room code')
       return
@@ -132,20 +133,28 @@ export default function FriendsLobby({
               <div className="flex gap-2">
                 <input
                   value={joinCode}
-                  onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                   placeholder="ABCD"
-                  maxLength={6}
                   className="min-h-12 flex-1 rounded-[14px] border border-[#cbb896] bg-[#fffaf1] px-3 text-center font-mono text-lg tracking-[0.25em] uppercase"
                 />
                 <button
                   type="button"
-                  disabled={joinCode.length < 4}
+                  disabled={readRoomCode(joinCode).length < 4}
                   onClick={() => void joinAndEnter()}
                   className="min-h-12 rounded-[14px] bg-[#006A61] px-4 text-sm font-extrabold text-white disabled:opacity-50"
                 >
                   Join & enter
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard.readText().then((text) => setJoinCode(readRoomCode(text))).catch(() => setError('Paste the code into the box'))
+                }}
+                className="mt-2 min-h-11 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-white"
+              >
+                Paste code or link
+              </button>
             </div>
           </>
         )}

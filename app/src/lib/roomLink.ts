@@ -9,10 +9,29 @@ export function roomJoinUrl(code: string) {
 export function readJoinCodeFromUrl() {
   try {
     const code = new URLSearchParams(window.location.search).get('join')
-    return code ? code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '') : null
+    return code ? readRoomCode(code) : null
   } catch {
     return null
   }
+}
+
+export function readRoomCode(text: string) {
+  const raw = String(text || '').trim()
+  if (!raw) return ''
+  const fromQuery = raw.match(/(?:\?|&|#|\/)join=([A-Za-z0-9]{4,6})/i) || raw.match(/\bjoin[=:\s]+([A-Za-z0-9]{4,6})\b/i)
+  if (fromQuery) return fromQuery[1].toUpperCase()
+  try {
+    const url = new URL(raw)
+    const fromUrl = url.searchParams.get('join')
+    if (fromUrl) return fromUrl.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)
+  } catch {
+    /* not a full URL */
+  }
+  const compact = raw.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  if (compact.length >= 4 && compact.length <= 6 && raw.replace(/\s/g, '').length <= 8) return compact
+  const tokens = raw.toUpperCase().match(/\b[A-HJ-NP-Z2-9]{4}\b/g)
+  if (tokens?.length) return tokens[tokens.length - 1]
+  return compact.slice(0, 6)
 }
 
 export function clearJoinCodeFromUrl() {
