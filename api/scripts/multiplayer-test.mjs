@@ -276,6 +276,20 @@ try {
   const below = await req('/api/rooms', { method: 'POST', token: lobbyHost.token, body: { game: 'tic-tac-toe' } })
   const belowStart = await req(`/api/rooms/${below.data.room.code}/start`, { method: 'POST', token: lobbyHost.token })
   check('two-player game cannot start alone', belowStart.status === 400)
+
+  const ludoHost = await guest('LudoHost')
+  const ludoGuest = await guest('LudoGuest')
+  const ludoRoom = await req('/api/rooms', { method: 'POST', token: ludoHost.token, body: { game: 'ludo' } })
+  await req(`/api/rooms/${ludoRoom.data.room.code}/join`, { method: 'POST', token: ludoGuest.token })
+  const ludoStart = await req(`/api/rooms/${ludoRoom.data.room.code}/start`, { method: 'POST', token: ludoHost.token })
+  check('ludo starts with 2 players', ludoStart.status === 200 && ludoStart.data.room.status === 'playing' && ludoStart.data.room.players.length === 2, ludoStart.data.error)
+
+  const snakeHost = await guest('SnakeHost')
+  const snakeGuest = await guest('SnakeGuest')
+  const snakeRoom = await req('/api/rooms', { method: 'POST', token: snakeHost.token, body: { game: 'snakes-ladders' } })
+  await req(`/api/rooms/${snakeRoom.data.room.code}/join`, { method: 'POST', token: snakeGuest.token })
+  const snakeStart = await req(`/api/rooms/${snakeRoom.data.room.code}/start`, { method: 'POST', token: snakeHost.token })
+  check('snakes starts with 2 players', snakeStart.status === 200 && snakeStart.data.room.status === 'playing' && snakeStart.data.room.players.length === 2, snakeStart.data.error)
 } catch (err) {
   failures.push(err instanceof Error ? err.message : String(err))
   console.error(err)

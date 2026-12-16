@@ -16,6 +16,7 @@ type Props = {
   score?: number
   better?: BoardBetter
   round?: number
+  focus?: boolean
 }
 
 export default function GameShell({
@@ -30,6 +31,7 @@ export default function GameShell({
   score = 0,
   better = 'high',
   round = 0,
+  focus = false,
 }: Props) {
   const { user } = useAuth()
   const seconds = useMatchClock(Boolean(gameId) && clockOn, finished, round)
@@ -57,7 +59,7 @@ export default function GameShell({
     )
   }, [finished, gameId, round, score, better, seconds, user?.displayName])
 
-  const playArea = gameId ? (
+  const playArea = gameId && !focus ? (
     <div className="md:grid md:grid-cols-[minmax(0,1fr)_240px] md:items-start md:gap-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-8">
       <div className="min-w-0">{children}</div>
       <aside className="mt-5 space-y-3 md:mt-0">
@@ -74,8 +76,8 @@ export default function GameShell({
   )
 
   return (
-    <div className="flex min-h-dvh justify-center bg-[#e8dcc8] sm:items-center sm:p-6 md:items-stretch md:p-6 lg:p-8">
-      <div className="relative flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#fff6e6_0%,#f4e6cf_55%,#ead7bc_100%)] text-[#211e37] sm:h-[min(860px,calc(100dvh-48px))] sm:rounded-[30px] sm:shadow-[0_24px_80px_#35263b33] sm:ring-1 sm:ring-[#211e3714] md:h-auto md:min-h-[calc(100dvh-3rem)] md:max-w-6xl md:overflow-visible md:rounded-[24px]">
+    <div className="flex min-h-dvh justify-center bg-[#e8dcc8] sm:items-center sm:p-6 md:items-stretch md:p-4 lg:p-6">
+      <div className={`relative flex h-dvh w-full flex-col overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#fff6e6_0%,#f4e6cf_55%,#ead7bc_100%)] text-[#211e37] sm:h-[min(860px,calc(100dvh-48px))] sm:rounded-[30px] sm:shadow-[0_24px_80px_#35263b33] sm:ring-1 sm:ring-[#211e3714] md:h-auto md:min-h-[calc(100dvh-2rem)] md:overflow-visible md:rounded-[24px] ${focus ? 'max-w-none md:max-w-[min(100%,1180px)]' : 'max-w-[430px] md:max-w-6xl'}`}>
         <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 md:px-8 md:pt-6">
           <button type="button" onClick={onExit} className="rounded-full bg-[#211e37]/08 px-3 py-2 text-sm font-extrabold">
             ← Home

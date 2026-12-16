@@ -77,7 +77,7 @@ export default function OnlineSetup({ game, onExit, onEnterRoom }: Props) {
         <div className="rounded-[22px] border border-[#d7c4a4] bg-[#fff9ef] p-4 shadow-sm">
           <p className="font-display text-2xl font-extrabold">Play online</p>
           <p className="mt-1 text-sm text-[#594e60]">
-            Create a {title} room and share the code, or type a friend’s code to join their room. Start with {minPlayers} to {MATCH_MAX_PLAYERS} players.
+            Create a {title} room and share the code, or type a friend’s code to join their room. {minPlayers === 2 ? 'Two players is enough to start.' : `Need ${minPlayers} players to start.`} Up to {MATCH_MAX_PLAYERS} can join.
           </p>
         </div>
 

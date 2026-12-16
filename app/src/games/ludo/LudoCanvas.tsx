@@ -7,6 +7,10 @@ const SIZE = 15
 const PLAYER = [
   { fill: '#ef2b3a', dark: '#9f1239', light: '#fda4af', shine: '#fff1f2' },
   { fill: '#16a34a', dark: '#14532d', light: '#86efac', shine: '#f0fdf4' },
+  { fill: '#eab308', dark: '#a16207', light: '#fde047', shine: '#fefce8' },
+  { fill: '#2563eb', dark: '#1e3a8a', light: '#93c5fd', shine: '#eff6ff' },
+  { fill: '#db2777', dark: '#9d174d', light: '#f9a8d4', shine: '#fdf2f8' },
+  { fill: '#0f766e', dark: '#134e4a', light: '#5eead4', shine: '#f0fdfa' },
 ]
 const YARDS = {
   yard0: ['#fb7185', '#e11d48', '#9f1239'],
@@ -81,7 +85,7 @@ function drawPawn(
   pulse: number,
   bounce: number,
 ) {
-  const tone = PLAYER[player]
+  const tone = PLAYER[player] || PLAYER[player % PLAYER.length]
   const cy = y - bounce
   if (pickable) {
     ctx.beginPath()
@@ -228,8 +232,9 @@ export default function LudoCanvas({
             ctx.fillStyle = (r + c) % 2 === 0 ? '#fffdf7' : '#f7efe0'
             ctx.fillRect(x, y, cell + 0.5, cell + 0.5)
             const abs = pathIndexAt(r, c)
-            if (abs === START[0] || abs === START[1]) {
-              ctx.fillStyle = abs === START[0] ? '#fb7185' : '#4ade80'
+            if (START.includes(abs)) {
+              const startColors = ['#fb7185', '#4ade80', '#fde047', '#60a5fa', '#f9a8d4', '#5eead4']
+              ctx.fillStyle = startColors[START.indexOf(abs)] || '#fb7185'
               ctx.globalAlpha = 0.82
               ctx.fillRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
               ctx.globalAlpha = 1
@@ -237,7 +242,7 @@ export default function LudoCanvas({
             ctx.strokeStyle = 'rgba(92, 52, 24, 0.22)'
             ctx.lineWidth = 1
             ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1)
-            if (abs >= 0 && SAFE_ABS.has(abs) && abs !== START[0] && abs !== START[1]) {
+            if (abs >= 0 && SAFE_ABS.has(abs) && !START.includes(abs)) {
               ctx.fillStyle = '#f59e0b'
               star(ctx, x + cell / 2, y + cell / 2, cell * 0.3)
               ctx.fill()
@@ -266,11 +271,8 @@ export default function LudoCanvas({
         ctx.strokeStyle = color
         ctx.stroke()
         ;[0, 1, 2, 3].forEach((index) => {
-          const player = ox === 0 && oy === 9 ? 0 : ox === 9 && oy === 0 ? 1 : -1
-          const [row, col] =
-            player >= 0
-              ? yardCenter(player, index)
-              : [oy + 0.48 + (index < 2 ? 1.2 : 3.7) * 0.92, ox + 0.48 + (index % 2 === 0 ? 1.2 : 3.7) * 0.92]
+          const player = ox === 0 && oy === 9 ? 0 : ox === 9 && oy === 0 ? 1 : ox === 0 && oy === 0 ? 2 : 3
+          const [row, col] = yardCenter(player, index)
           const cx0 = col * cell
           const cy0 = row * cell
           ctx.beginPath()
@@ -430,7 +432,7 @@ export default function LudoCanvas({
   }
 
   return (
-    <div className="ludo-stage mx-auto w-full max-w-[360px] md:max-w-[540px] lg:max-w-[600px]">
+    <div className="ludo-stage mx-auto w-full max-w-[min(92vw,420px)] md:max-w-[min(72vh,640px)] lg:max-w-[min(74vh,720px)]">
       <canvas
         ref={canvasRef}
         onClick={hit}

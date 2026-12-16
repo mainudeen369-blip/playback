@@ -33,6 +33,22 @@ export const HOME_STRETCH: Cell[][] = [
     [7, 9],
     [7, 8],
   ],
+  [
+    [1, 7],
+    [2, 7],
+    [3, 7],
+    [4, 7],
+    [5, 7],
+    [6, 7],
+  ],
+  [
+    [13, 7],
+    [12, 7],
+    [11, 7],
+    [10, 7],
+    [9, 7],
+    [8, 7],
+  ],
 ]
 
 export const YARD_SLOTS: Cell[][] = [
@@ -48,9 +64,21 @@ export const YARD_SLOTS: Cell[][] = [
     [3, 11],
     [3, 12],
   ],
+  [
+    [2, 2],
+    [2, 3],
+    [3, 2],
+    [3, 3],
+  ],
+  [
+    [10, 11],
+    [10, 12],
+    [12, 11],
+    [12, 12],
+  ],
 ]
 
-export const START = [0, 26]
+export const START = [0, 26, 13, 39, 8, 34]
 
 export function absPath(player: number, pos: number) {
   if (pos < 0 || pos > 50) return null
@@ -60,6 +88,10 @@ export function absPath(player: number, pos: number) {
 const YARD_ORIGIN: Array<[number, number]> = [
   [0, 9],
   [9, 0],
+  [0, 0],
+  [9, 9],
+  [0, 0],
+  [9, 9],
 ]
 const YARD_SPOTS: Array<[number, number]> = [
   [1.2, 1.2],
@@ -69,15 +101,18 @@ const YARD_SPOTS: Array<[number, number]> = [
 ]
 
 export function yardCenter(player: number, index: number): Cell {
-  const [ox, oy] = YARD_ORIGIN[player]
+  const seat = player % 4
+  const [ox, oy] = YARD_ORIGIN[player] || YARD_ORIGIN[seat]
   const [dx, dy] = YARD_SPOTS[index]
-  return [oy + 0.48 + dy * 0.92, ox + 0.48 + dx * 0.92]
+  const extra = player >= 4 ? 0.18 : 0
+  return [oy + 0.48 + dy * 0.92 + extra, ox + 0.48 + dx * 0.92 + extra]
 }
 
 export function tokenCell(player: number, pos: number, index: number): Cell {
-  if (pos === -1) return YARD_SLOTS[player][index]
+  const seat = player % 4
+  if (pos === -1) return YARD_SLOTS[seat][index]
   if (pos === 57) return [7, 7]
-  if (pos >= 51) return HOME_STRETCH[player][pos - 51]
+  if (pos >= 51) return HOME_STRETCH[seat][pos - 51]
   const abs = absPath(player, pos)
   return LUDO_PATH[abs ?? 0]
 }
@@ -85,7 +120,8 @@ export function tokenCell(player: number, pos: number, index: number): Cell {
 export function tokenPoint(player: number, pos: number, index: number): Cell {
   if (pos === -1) return yardCenter(player, index)
   const [r, c] = tokenCell(player, pos, index)
-  return [r + 0.5, c + 0.5]
+  const extra = player >= 4 ? 0.12 : 0
+  return [r + 0.5 + extra, c + 0.5 + extra]
 }
 
 export const SAFE_ABS = new Set([0, 8, 13, 21, 26, 34, 39, 47])

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import { api, type Room } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
@@ -6,7 +6,10 @@ import { copyRoomLink, readRoomCode, roomJoinUrl, shareRoomInvite } from '../lib
 import { play, unlockAudio } from '../lib/sound'
 import { CATALOG } from './catalog'
 import GameShell from './GameShell'
+import LudoCanvas from './ludo/LudoCanvas'
 import { MATCH_MAX_PLAYERS, minPlayersFor } from './matchLimits'
+import Dice, { useDiceRoll } from './shared/Dice'
+import SnakesCanvas from './snakesLadders/SnakesCanvas'
 
 type Match = Record<string, unknown>
 
@@ -50,6 +53,9 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
   const [shareNote, setShareNote] = useState('')
   const [joinCode, setJoinCode] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showJoin, setShowJoin] = useState(false)
+  const diceRoll = useDiceRoll()
+  const lastDiceKey = useRef('')
   const match = (room.payload.match || {}) as Match
   const maxPlayers = room.limits?.max || room.maxPlayers || MATCH_MAX_PLAYERS
   const minPlayers = room.limits?.min || minPlayersFor(room.game)
@@ -57,6 +63,18 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
   const playing = room.status === 'playing'
   const finished = room.status === 'finished'
   const myTurn = playing && match.turnId === user?.id && !me?.lost
+  const boardFocus = (playing || finished) && (room.game === 'ludo' || room.game === 'snakes-ladders')
+  const enoughToStart = room.players.length >= minPlayers
+  const turnName = room.players.find((p) => p.userId === match.turnId)?.displayName
+
+  useEffect(() => {
+    const face = room.game === 'ludo' ? Number(match.dice) : Number(match.lastRoll)
+    const key = `${room.game}-${face}-${String(match.turnId || '')}-${String(match.message || '')}`
+    if (!Number.isFinite(face) || face < 1) return
+    if (lastDiceKey.current === key) return
+    lastDiceKey.current = key
+    diceRoll.landOn(face)
+  }, [room.game, match.dice, match.lastRoll, match.turnId, match.message, diceRoll])
 
   useEffect(() => {
     const tick = window.setInterval(() => setNow(Date.now()), 250)
@@ -234,16 +252,16 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
 
   const board = useMemo(() => {
     if (!playing && !finished) return null
-    return <PlayBoard room={room} match={match} myTurn={Boolean(myTurn)} userId={user?.id || ''} act={act} guess={guess} setGuess={setGuess} word={word} setWord={setWord} aim={aim} setAim={setAim} power={power} setPower={setPower} timing={timing} setTiming={setTiming} />
-  }, [playing, finished, room, match, myTurn, user?.id, guess, word, aim, power, timing])
+    return <PlayBoard room={room} match={match} myTurn={Boolean(myTurn)} userId={user?.id || ''} act={act} guess={guess} setGuess={setGuess} word={word} setWord={setWord} aim={aim} setAim={setAim} power={power} setPower={setPower} timing={timing} setTiming={setTiming} diceRoll={diceRoll} />
+  }, [playing, finished, room, match, myTurn, user?.id, guess, word, aim, power, timing, diceRoll])
 
   return (
-    <GameShell title={title} onExit={() => void leave()} points={user?.points} gameId={room.game} clockOn={playing} finished={finished} score={Number((match.scores as Record<string, number> | undefined)?.[user?.id || ''] || 0)}>
-      <section className="space-y-4 pt-2">
-        <div className="rounded-[18px] bg-[#211e37] p-4 text-center text-[#fff7e8]">
+    <GameShell title={title} onExit={() => void leave()} points={user?.points} gameId={room.game} clockOn={playing} finished={finished} score={Number((match.scores as Record<string, number> | undefined)?.[user?.id || ''] || 0)} focus={boardFocus}>
+      <section className={`pt-2 ${boardFocus ? 'space-y-3' : 'space-y-4'}`}>
+        <div className={`rounded-[18px] bg-[#211e37] text-center text-[#fff7e8] ${boardFocus ? 'p-3' : 'p-4'}`}>
           <p className="text-xs font-bold tracking-[0.14em] text-[#ffd27c] uppercase">{title} · online</p>
-          <p className="font-display text-5xl font-extrabold tracking-[0.2em]">{room.code}</p>
-          <p className="mt-2 break-all text-[11px] font-semibold text-[#ffd27c]">{roomJoinUrl(room.code)}</p>
+          <p className={`font-display font-extrabold tracking-[0.2em] ${boardFocus ? 'text-3xl' : 'text-5xl'}`}>{room.code}</p>
+          {boardFocus ? null : <p className="mt-2 break-all text-[11px] font-semibold text-[#ffd27c]">{roomJoinUrl(room.code)}</p>}
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             <button type="button" className="min-h-10 rounded-full bg-[#ffa66e] px-4 text-sm font-extrabold text-[#2b2033]" onClick={() => {
               void shareRoomInvite(room.code).then((how) => {
@@ -261,20 +279,33 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
           {shareNote ? <p className="mt-2 text-xs font-bold text-[#ffd27c]">{shareNote}</p> : null}
         </div>
 
-        <ul className="space-y-2">
+        {room.status === 'lobby' ? (
+          <div className="rounded-[18px] border border-[#f0c48a] bg-[#fff3d1] px-3 py-3">
+            <p className="text-sm font-extrabold text-[#9A5B00]">
+              {enoughToStart
+                ? `${room.players.length} players are in. ${minPlayers} is enough — host can start ${title} now.`
+                : `Waiting for ${minPlayers - room.players.length} more player${minPlayers - room.players.length === 1 ? '' : 's'}. ${title} starts with ${minPlayers}.`}
+            </p>
+            <p className="mt-1 text-xs font-semibold text-[#594e60]">Share the code {room.code}. Friends can join until the host starts. Up to {maxPlayers} players.</p>
+          </div>
+        ) : playing ? (
+          <p className="rounded-[16px] bg-[#fff3d1] px-3 py-2 text-center text-sm font-extrabold text-[#9A5B00]">
+            {myTurn ? 'Your turn.' : `${turnName || 'Next player'} is playing.`} {String(match.message || '')}
+          </p>
+        ) : null}
+
+        <ul className={`grid gap-2 ${boardFocus ? 'grid-cols-2 md:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}>
           {room.players.map((p) => (
-            <li key={p.userId} className="rounded-xl border border-[#d7c4a4] bg-white px-3 py-2 text-sm font-bold">
+            <li key={p.userId} className={`rounded-xl border px-3 py-2 text-sm font-bold ${playing && p.userId === match.turnId ? 'border-[#f59e0b] bg-[#fff7e0]' : 'border-[#d7c4a4] bg-white'}`}>
               {p.displayName}
               {p.userId === user?.id ? ' (you)' : ''}
               {p.userId === room.hostId ? ' · host' : ''}
-              {p.lost ? ` · lost${p.lostReason ? ` (${p.lostReason})` : ''}` : p.graceUntil ? ` · reconnect in ${secondsLeft(p.graceUntil, now)}s` : room.status === 'lobby' ? (p.ready || p.userId === room.hostId ? ' · ready' : ' · not ready') : p.connected ? ' · connected' : ' · waiting'}
+              {p.lost ? ` · lost${p.lostReason ? ` (${p.lostReason})` : ''}` : p.graceUntil ? ` · reconnect in ${secondsLeft(p.graceUntil, now)}s` : room.status === 'lobby' ? (p.ready || p.userId === room.hostId ? ' · ready' : ' · joined') : p.connected ? ' · playing' : ' · waiting'}
             </li>
           ))}
-          {room.status === 'lobby'
-            ? Array.from({ length: Math.max(0, maxPlayers - room.players.length) }).map((_, i) => (
-                <li key={`empty-${i}`} className="rounded-xl border border-dashed border-[#d7c4a4] px-3 py-2 text-sm font-semibold text-[#8a7d6c]">Empty seat</li>
-              ))
-            : null}
+          {room.status === 'lobby' && !enoughToStart ? (
+            <li className="rounded-xl border border-dashed border-[#d7c4a4] px-3 py-2 text-sm font-semibold text-[#8a7d6c]">Waiting for a friend to join…</li>
+          ) : null}
         </ul>
 
         {gracePlayers.length ? (
@@ -292,29 +323,38 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
         ) : null}
 
         {room.status === 'lobby' ? (
-          <div className="space-y-3">
-            <p className="text-sm font-semibold text-[#594e60]">
-              {room.players.length}/{maxPlayers} players. The link stays open until the host starts or leaves. Host taps Start game when {minPlayers} to {maxPlayers} friends are in.
-            </p>
+          <div className="sticky bottom-0 z-10 space-y-3 rounded-[18px] bg-[#f4e6cf]/95 py-2 md:static md:bg-transparent md:py-0">
             {user?.id === room.hostId ? (
-              <button type="button" disabled={room.players.length < minPlayers} onClick={() => void start()} className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white disabled:opacity-50">
-                {room.players.length >= minPlayers ? 'Start game' : `Need ${minPlayers - room.players.length} more`}
+              <button type="button" disabled={!enoughToStart} onClick={() => void start()} className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-base font-extrabold text-white disabled:opacity-50">
+                {enoughToStart ? `Start ${title}` : `Need ${minPlayers - room.players.length} more to start`}
               </button>
             ) : (
-              <p className="text-center text-sm font-semibold text-[#594e60]">Waiting for the host to start.</p>
+              <p className="rounded-[14px] bg-white px-3 py-3 text-center text-sm font-extrabold text-[#594e60]">
+                {enoughToStart ? 'Enough players are in. Waiting for the host to start.' : `Waiting for ${minPlayers} players, then the host can start.`}
+              </p>
             )}
-            <button type="button" onClick={() => void toggleReady()} className="min-h-12 w-full rounded-[14px] bg-[#006A61] text-sm font-extrabold text-white">
+            <button type="button" onClick={() => void toggleReady()} className="min-h-11 w-full rounded-[14px] bg-[#006A61] text-sm font-extrabold text-white">
               {me?.ready ? 'Ready · tap to undo' : 'I am ready'}
             </button>
-            {joinPanel()}
+            <button type="button" onClick={() => setShowJoin((v) => !v)} className="min-h-11 w-full rounded-[14px] border border-[#cbb896] bg-white text-sm font-extrabold text-[#211e37]">
+              {showJoin ? 'Hide join options' : 'Join a different room'}
+            </button>
+            {showJoin ? joinPanel() : null}
           </div>
         ) : null}
 
-        {canSwitchRoom && room.status !== 'lobby' ? joinPanel() : null}
+        {canSwitchRoom && room.status !== 'lobby' ? (
+          <div className="space-y-2">
+            <button type="button" onClick={() => setShowJoin((v) => !v)} className="min-h-11 w-full rounded-[14px] border border-[#cbb896] bg-white text-sm font-extrabold text-[#211e37]">
+              {showJoin ? 'Hide join options' : 'Join a different room'}
+            </button>
+            {showJoin ? joinPanel() : null}
+          </div>
+        ) : null}
 
         {playing || finished ? (
-          <div className="space-y-3 rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] p-4">
-            <p className="text-sm font-extrabold">{String(match.message || (finished ? 'Match over' : 'Your move'))}</p>
+          <div className={`space-y-3 rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] ${boardFocus ? 'p-3 md:p-4' : 'p-4'}`}>
+            {boardFocus ? null : <p className="text-sm font-extrabold">{String(match.message || (finished ? 'Match over' : 'Your move'))}</p>}
             {match.winnerId ? <p className="font-display text-2xl font-extrabold">{room.players.find((p) => p.userId === match.winnerId)?.displayName || 'Winner'} wins</p> : null}
             {board}
             {finished ? (
@@ -354,6 +394,7 @@ function PlayBoard({
   setPower,
   timing,
   setTiming,
+  diceRoll,
 }: {
   room: Room
   match: Match
@@ -370,6 +411,7 @@ function PlayBoard({
   setPower: (v: number) => void
   timing: number
   setTiming: (v: number) => void
+  diceRoll: ReturnType<typeof useDiceRoll>
 }) {
   const game = room.game
   const disabled = !myTurn || room.status !== 'playing'
@@ -510,27 +552,79 @@ function PlayBoard({
 
   if (game === 'snakes-ladders') {
     const pos = (match.pos || {}) as Record<string, number>
+    const positions = room.players.map((p) => Number(pos[p.userId] ?? 0))
     return (
-      <div className="space-y-2">
-        {room.players.map((p) => <p key={p.userId} className="text-sm font-bold">{p.displayName}: {pos[p.userId] ?? 0}</p>)}
-        {match.lastRoll ? <p className="text-sm font-extrabold">Last roll {String(match.lastRoll)}</p> : null}
-        <button type="button" disabled={disabled} onClick={() => void act({ type: 'roll' })} className="min-h-12 w-full rounded-[14px] bg-[#15803D] text-sm font-extrabold text-white disabled:opacity-40">Roll</button>
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
+          {room.players.map((p) => (
+            <p key={p.userId} className={`rounded-xl px-3 py-2 text-sm font-extrabold ${match.turnId === p.userId ? 'bg-[#fff3d1] text-[#9A5B00]' : 'bg-white'}`}>
+              {p.displayName}: square {pos[p.userId] ?? 0}
+            </p>
+          ))}
+        </div>
+        <div className="flex justify-center [perspective:520px]">
+          <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
+        </div>
+        <SnakesCanvas positions={positions} />
+        <p className="text-center text-xs font-bold text-[#594e60]">Ladders climb. Snakes slide. Land exactly on 100.</p>
+        <button type="button" disabled={disabled} onClick={() => void act({ type: 'roll' })} className="min-h-12 w-full rounded-[14px] bg-[#15803D] text-sm font-extrabold text-white disabled:opacity-40">
+          {disabled ? 'Wait for your turn' : 'Roll dice'}
+        </button>
       </div>
     )
   }
 
   if (game === 'ludo') {
     const tokens = (match.tokens || {}) as Record<string, number[]>
-    const mine = tokens[userId] || []
+    const boardTokens = room.players.map((p) => (tokens[p.userId] || [-1, -1, -1, -1]).map((pos) => ({ pos })))
+    const turn = Math.max(0, room.players.findIndex((p) => p.userId === match.turnId))
+    const dice = match.dice == null ? null : Number(match.dice)
+    const canPick = (player: number, index: number) => {
+      if (!myTurn || dice == null) return false
+      if (room.players[player]?.userId !== userId) return false
+      const pos = tokens[userId]?.[index]
+      if (pos == null || pos === 57) return false
+      if (pos === -1) return dice === 6
+      return pos + dice <= 57
+    }
     return (
-      <div className="space-y-2">
-        {room.players.map((p) => <p key={p.userId} className="text-sm font-bold">{p.displayName}: {(tokens[p.userId] || []).join(', ')}</p>)}
-        <button type="button" disabled={disabled || match.dice != null} onClick={() => void act({ type: 'roll' })} className="min-h-12 w-full rounded-[14px] bg-[#1D4ED8] text-sm font-extrabold text-white disabled:opacity-40">Roll{match.dice != null ? ` · ${String(match.dice)}` : ''}</button>
-        <div className="grid grid-cols-4 gap-2">
-          {mine.map((pos, index) => (
-            <button key={index} type="button" disabled={!myTurn || match.dice == null} onClick={() => void act({ type: 'move', index })} className="min-h-12 rounded-[14px] bg-white text-sm font-extrabold disabled:opacity-40">T{index + 1} · {pos}</button>
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
+          {room.players.map((p) => (
+            <p key={p.userId} className={`rounded-xl px-3 py-2 text-sm font-extrabold ${match.turnId === p.userId ? 'bg-[#fff3d1] text-[#9A5B00]' : 'bg-white'}`}>
+              {p.displayName}: {(tokens[p.userId] || []).filter((pos) => pos === 57).length}/4 home
+            </p>
           ))}
         </div>
+        <div className="flex justify-center [perspective:520px]">
+          <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
+        </div>
+        <LudoCanvas
+          tokens={boardTokens}
+          turn={turn}
+          canPick={canPick}
+          onPick={(index) => {
+            if (canPick(turn, index)) void act({ type: 'move', index })
+          }}
+        />
+        <p className="text-center text-xs font-bold text-[#594e60]">Roll a 6 to leave the yard. Tap a glowing token, or tap a token button.</p>
+        <div className="grid grid-cols-4 gap-2">
+          {(tokens[userId] || [-1, -1, -1, -1]).map((pos, index) => (
+            <button
+              key={index}
+              type="button"
+              disabled={!canPick(turn, index)}
+              onClick={() => void act({ type: 'move', index })}
+              className="min-h-12 rounded-[14px] bg-white text-xs font-extrabold disabled:opacity-40"
+            >
+              Token {index + 1}
+              <span className="block font-semibold text-[#594e60]">{pos === -1 ? 'Yard' : pos === 57 ? 'Home' : `Step ${pos}`}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" disabled={disabled || dice != null} onClick={() => void act({ type: 'roll' })} className="min-h-12 w-full rounded-[14px] bg-[#1D4ED8] text-sm font-extrabold text-white disabled:opacity-40">
+          {dice != null ? `Rolled ${dice}. Tap a token.` : disabled ? 'Wait for your turn' : 'Roll dice'}
+        </button>
       </div>
     )
   }

@@ -585,11 +585,11 @@ export default function RajaRaniGame({ onExit, initialRoom = null, onSwitchRoom 
                       {p.lost ? ' · lost' : p.graceUntil ? ` · reconnect in ${Math.max(0, Math.ceil((p.graceUntil - now) / 1000))}s` : p.ready || p.userId === room.hostId ? ' · ready' : ' · not ready'}
                     </li>
                   ))}
-                  {Array.from({ length: Math.max(0, MAX_PLAYERS - room.players.length) }).map((_, i) => (
-                    <li key={`empty-${i}`} className="rounded-xl border border-dashed border-[#d7c4a4] px-3 py-2 text-sm font-semibold text-[#8a7d6c]">
-                      Empty seat — waiting…
+                  {room.players.length < MIN_PLAYERS ? (
+                    <li className="rounded-xl border border-dashed border-[#d7c4a4] px-3 py-2 text-sm font-semibold text-[#8a7d6c]">
+                      Waiting for {MIN_PLAYERS - room.players.length} more player(s). Raja Rani starts at 4.
                     </li>
-                  ))}
+                  ) : null}
                   <p className="pt-1 text-xs font-semibold text-[#594e60]">
                     Raja 1000 · Rani 500{room.players.length >= 6 ? ' · Mantri 300' : ''} · Sipahi 200
                     {room.players.length >= 5 ? ' · Police 100' : ''} · Thief 0. Start with 4 to 6 players.

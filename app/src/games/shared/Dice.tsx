@@ -95,6 +95,27 @@ export function useDiceRoll() {
     [],
   )
 
+  function landOn(n: number) {
+    if (lock.current) return
+    lock.current = true
+    setPhase('rolling')
+    setFace(1)
+    play('dice')
+    window.clearInterval(tick.current)
+    window.clearTimeout(tumble.current)
+    window.clearTimeout(land.current)
+    tick.current = window.setInterval(() => play('dice'), 90)
+    tumble.current = window.setTimeout(() => {
+      window.clearInterval(tick.current)
+      setFace(n)
+      setPhase('landing')
+      land.current = window.setTimeout(() => {
+        setPhase('idle')
+        lock.current = false
+      }, LAND_MS)
+    }, TUMBLE_MS)
+  }
+
   function spin(onDone: (n: number) => void) {
     if (lock.current) return
     lock.current = true
@@ -127,7 +148,7 @@ export function useDiceRoll() {
     setFace(null)
   }
 
-  return { face, rolling: phase !== 'idle', phase, spin, reset }
+  return { face, rolling: phase !== 'idle', phase, spin, landOn, reset }
 }
 
 export default function Dice({

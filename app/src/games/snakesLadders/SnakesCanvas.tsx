@@ -14,6 +14,10 @@ const TILES = [
 const PLAYERS = [
   { fill: '#e11d48', dark: '#881337', light: '#fecdd3', shine: '#fff1f2', rim: '#fbbf24' },
   { fill: '#0f766e', dark: '#134e4a', light: '#99f6e4', shine: '#f0fdfa', rim: '#f59e0b' },
+  { fill: '#2563eb', dark: '#1e3a8a', light: '#93c5fd', shine: '#eff6ff', rim: '#f59e0b' },
+  { fill: '#ca8a04', dark: '#854d0e', light: '#fde047', shine: '#fefce8', rim: '#f59e0b' },
+  { fill: '#7c3aed', dark: '#4c1d95', light: '#c4b5fd', shine: '#f5f3ff', rim: '#f59e0b' },
+  { fill: '#db2777', dark: '#9d174d', light: '#f9a8d4', shine: '#fdf2f8', rim: '#f59e0b' },
 ]
 const SNAKE_TONES = [
   { body: '#166534', belly: '#bbf7d0', edge: '#052e16', scale: '#14532d', shine: '#86efac' },
@@ -308,7 +312,7 @@ function drawPiece(
   bounce: number,
   squash: number,
 ) {
-  const tone = PLAYERS[player]
+  const tone = PLAYERS[player] || PLAYERS[player % PLAYERS.length]
   const cy = y - bounce
   const rx = r * (1 + squash * 0.18)
   const ry = r * (1 - squash * 0.12)
@@ -482,7 +486,8 @@ export default function SnakesCanvas({ positions }: { positions: number[] }) {
         }
         const shared = positionsRef.current.some((other, i) => i !== player && other === square && t >= 1)
         const startIdle = square <= 0 && t >= 1
-        const x = (startIdle ? center(1, cell, inset).x : point.x) + (shared || startIdle ? (player === 0 ? -cell * 0.18 : cell * 0.18) : 0)
+        const spread = (player - (positionsRef.current.length - 1) / 2) * cell * 0.16
+        const x = (startIdle ? center(1, cell, inset).x : point.x) + (shared || startIdle ? spread : 0)
         const y = startIdle ? center(1, cell, inset).y + cell * 0.06 : point.y + cell * 0.04
         drawPiece(ctx, x, y, cell * 0.32, player, bounce, squash)
       })
@@ -499,7 +504,7 @@ export default function SnakesCanvas({ positions }: { positions: number[] }) {
   }, [])
 
   return (
-    <div className="snakes-stage mx-auto mt-3 w-full max-w-[392px] md:max-w-[560px] lg:max-w-[640px]">
+    <div className="snakes-stage mx-auto mt-3 w-full max-w-[min(92vw,440px)] md:max-w-[min(72vh,680px)] lg:max-w-[min(76vh,760px)]">
       <canvas ref={canvasRef} className="aspect-square w-full rounded-[18px]" aria-label="Snakes and ladders board" />
     </div>
   )
