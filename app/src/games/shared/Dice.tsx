@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { play } from '../../lib/sound'
 
 const PIPS: Record<number, Array<[number, number]>> = {
   1: [[50, 50]],
@@ -50,6 +51,7 @@ export function useDiceRoll() {
     window.clearInterval(timer.current)
     timer.current = window.setInterval(() => {
       ticks += 1
+      play('dice')
       setFace(1 + Math.floor(Math.random() * 6))
       if (ticks < 10) return
       window.clearInterval(timer.current)
@@ -82,13 +84,13 @@ export default function Dice({
   return (
     <div className="flex flex-col items-center gap-1">
       <div
-        className={`dice-face relative size-16 rounded-[14px] bg-[#fffaf1] shadow-[0_8px_0_#c4b49a,0_12px_18px_#35263b22] ring-2 ring-[#211e37]/15 md:size-20 ${rolling ? 'dice-rolling' : ''}`}
+        className={`dice-face relative size-16 rounded-[16px] bg-[linear-gradient(160deg,#fffdf8_0%,#f3e2c0_100%)] shadow-[0_10px_0_#b08958,0_16px_22px_#3b241055] ring-2 ring-[#7a4b24]/25 md:size-20 ${rolling ? 'dice-rolling' : ''}`}
         aria-label={value ? `Dice ${value}` : 'Dice'}
       >
         {(PIPS[face] || PIPS[1]).map(([x, y], i) => (
           <span
             key={i}
-            className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#211e37] lg:size-3"
+            className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#b91c1c] shadow-[inset_0_1px_0_#fecaca] lg:size-3"
             style={{ left: `${x}%`, top: `${y}%` }}
           />
         ))}

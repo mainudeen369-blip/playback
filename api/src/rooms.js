@@ -2,14 +2,35 @@ import {
   addScoreEvent,
   getRoomPlayers,
   getRoomRow,
-  getSetting,
   getUserById,
   saveRoomPlayer,
   saveRoomRow,
   upsertUser,
 } from './db.js'
 
-const ROLES = ['Raja', 'Rani', 'Chor', 'Sipahi']
+const ROLE_POINTS = {
+  Raja: 1000,
+  Rani: 500,
+  Mantri: 300,
+  Sipahi: 200,
+  Police: 100,
+  Chor: 0,
+}
+
+const MIN_PLAYERS = 4
+const MAX_PLAYERS = 6
+
+function rolesForCount(count) {
+  if (count >= 6) return ['Raja', 'Rani', 'Mantri', 'Sipahi', 'Police', 'Chor']
+  if (count === 5) return ['Raja', 'Rani', 'Sipahi', 'Police', 'Chor']
+  return ['Raja', 'Rani', 'Sipahi', 'Chor']
+}
+
+function roundPoints(role, caught) {
+  if (role === 'Chor') return caught ? 0 : ROLE_POINTS.Sipahi
+  if (role === 'Sipahi' && !caught) return 0
+  return ROLE_POINTS[role] ?? 0
+}
 
 function shuffle(items) {
   const next = [...items]
@@ -82,7 +103,7 @@ export function joinRoom(code, userId) {
   if (room.status !== 'lobby') return { error: 'Game already started' }
   const players = getRoomPlayers(room.code)
   if (players.find((p) => p.user_id === userId)) return { room: getRoom(room.code) }
-  if (players.length >= 4) return { error: 'Room is full (4 players)' }
+  if (players.length >= MAX_PLAYERS) return { error: 'Room is full (6 players)' }
   saveRoomPlayer({
     room_code: room.code,
     user_id: userId,
@@ -124,7 +145,8 @@ export function startRoom(code, userId, options = {}) {
   const room = getRoom(code)
   if (!room) return { error: 'Room not found' }
   if (room.hostId !== userId) return { error: 'Only host can start' }
-  if (room.players.length !== 4) return { error: 'Need exactly 4 players' }
+  if (room.players.length < MIN_PLAYERS) return { error: 'Need at least 4 players' }
+  if (room.players.length > MAX_PLAYERS) return { error: 'Room is full (6 players)' }
   const row = getRoomRow(room.code)
   const roundsTotal =
     options.rounds != null ? clampRounds(options.rounds) : clampRounds(row.payload?.roundsTotal ?? 1)
@@ -137,8 +159,9 @@ export function startRoom(code, userId, options = {}) {
 }
 
 function dealRound(code, basePayload) {
-  const roles = shuffle(ROLES)
-  getRoomPlayers(code).forEach((p, i) => {
+  const seated = getRoomPlayers(code)
+  const roles = shuffle(rolesForCount(seated.length))
+  seated.forEach((p, i) => {
     saveRoomPlayer({ ...p, role: roles[i], opened: 0 })
   })
   const row = getRoomRow(code)
@@ -166,20 +189,17 @@ export function openChit(code, userId) {
   if (!current || current.userId !== userId) return { error: 'Not your turn' }
   if (current.opened) return { room, points: 0 }
 
-  const unfoldPoints = Number(getSetting('points_unfold', '10'))
+  const rolePoints = ROLE_POINTS[current.role] ?? 0
   const rp = getRoomPlayers(room.code).find((p) => p.user_id === userId)
-  saveRoomPlayer({ ...rp, opened: 1, points_earned: (rp.points_earned || 0) + unfoldPoints })
-  const user = getUserById(userId)
-  upsertUser({ ...user, points: (user.points || 0) + unfoldPoints })
-  addScoreEvent({ user_id: userId, game: 'raja-rani', points: unfoldPoints, reason: 'unfold' })
+  saveRoomPlayer({ ...rp, opened: 1 })
 
   const row = getRoomRow(room.code)
   saveRoomRow({
     ...row,
     status: 'privateReveal',
-    payload: { ...row.payload, lastUnfoldPoints: unfoldPoints },
+    payload: { ...row.payload, lastUnfoldPoints: rolePoints },
   })
-  return { room: getRoom(room.code), points: unfoldPoints, role: current.role }
+  return { room: getRoom(room.code), points: rolePoints, role: current.role }
 }
 
 export function passTurn(code, userId) {
@@ -210,22 +230,18 @@ export function accuse(code, userId, targetUserId) {
   if (!chor) return { error: 'Missing Thief' }
 
   const caught = targetUserId === chor.userId
-  let awarded = 0
-  if (caught) {
-    awarded = Number(getSetting('points_sipahi_win', '50'))
-    const u = getUserById(sipahi.userId)
-    upsertUser({ ...u, points: (u.points || 0) + awarded })
-    const rp = getRoomPlayers(room.code).find((p) => p.user_id === sipahi.userId)
-    saveRoomPlayer({ ...rp, points_earned: (rp.points_earned || 0) + awarded })
-    addScoreEvent({ user_id: sipahi.userId, game: 'raja-rani', points: awarded, reason: 'sipahi_win' })
-  } else {
-    awarded = Number(getSetting('points_chor_escape', '30'))
-    const u = getUserById(chor.userId)
-    upsertUser({ ...u, points: (u.points || 0) + awarded })
-    const rp = getRoomPlayers(room.code).find((p) => p.user_id === chor.userId)
-    saveRoomPlayer({ ...rp, points_earned: (rp.points_earned || 0) + awarded })
-    addScoreEvent({ user_id: chor.userId, game: 'raja-rani', points: awarded, reason: 'chor_escape' })
-  }
+  const awards = room.players.map((player) => {
+    const points = roundPoints(player.role, caught)
+    if (points > 0) {
+      const u = getUserById(player.userId)
+      upsertUser({ ...u, points: (u.points || 0) + points })
+      const rp = getRoomPlayers(room.code).find((p) => p.user_id === player.userId)
+      saveRoomPlayer({ ...rp, points_earned: (rp.points_earned || 0) + points })
+      addScoreEvent({ user_id: player.userId, game: 'raja-rani', points, reason: caught ? 'caught' : 'escaped' })
+    }
+    return { userId: player.userId, role: player.role, points }
+  })
+  const awarded = awards.find((item) => item.userId === userId)?.points ?? 0
 
   const row = getRoomRow(room.code)
   const roundsTotal = clampRounds(row.payload?.roundsTotal ?? 1)
@@ -247,7 +263,7 @@ export function accuse(code, userId, targetUserId) {
         betweenRounds: true,
       },
     })
-    return { room: getRoom(room.code), caught, awarded, nextRound: round + 1, roundsTotal }
+    return { room: getRoom(room.code), caught, awarded, awards, nextRound: round + 1, roundsTotal }
   }
 
   saveRoomRow({
@@ -265,7 +281,7 @@ export function accuse(code, userId, targetUserId) {
       matchComplete: true,
     },
   })
-  return { room: getRoom(room.code), caught, awarded, nextRound: null, roundsTotal }
+  return { room: getRoom(room.code), caught, awarded, awards, nextRound: null, roundsTotal }
 }
 
 export function nextRound(code, userId) {

@@ -161,13 +161,14 @@ app.post('/api/rooms/:code/accuse', requireUser, (req, res) => {
   const result = accuse(req.params.code, req.user.id, req.body?.targetUserId)
   if (result.error) return res.status(400).json(result)
   io.to(`room:${result.room.code}`).emit('room', result.room)
-  io.to(`room:${result.room.code}`).emit('points', {
-    userId: result.caught
-      ? result.room.players.find((p) => p.role === 'Sipahi')?.userId
-      : result.room.players.find((p) => p.role === 'Chor')?.userId,
-    points: result.awarded,
-    reason: result.caught ? 'sipahi_win' : 'chor_escape',
-  })
+  for (const award of result.awards || []) {
+    if (!award.points) continue
+    io.to(`room:${result.room.code}`).emit('points', {
+      userId: award.userId,
+      points: award.points,
+      reason: result.caught ? 'caught' : 'escaped',
+    })
+  }
   res.json(result)
 })
 

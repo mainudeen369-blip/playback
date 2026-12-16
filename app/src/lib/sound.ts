@@ -67,6 +67,31 @@ function beep(tones: Tone[]) {
   }
 }
 
+function noiseBurst(dur: number, gainValue: number, delay = 0, filterFreq = 1800) {
+  if (muted) return
+  const audio = getCtx()
+  if (!audio) return
+  const now = audio.currentTime + delay
+  const buffer = audio.createBuffer(1, Math.max(1, Math.floor(audio.sampleRate * dur)), audio.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length)
+  const src = audio.createBufferSource()
+  src.buffer = buffer
+  const filter = audio.createBiquadFilter()
+  filter.type = 'bandpass'
+  filter.frequency.value = filterFreq
+  filter.Q.value = 0.8
+  const gain = audio.createGain()
+  gain.gain.setValueAtTime(0.0001, now)
+  gain.gain.exponentialRampToValueAtTime(gainValue, now + 0.008)
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + dur)
+  src.connect(filter)
+  filter.connect(gain)
+  gain.connect(audio.destination)
+  src.start(now)
+  src.stop(now + dur + 0.02)
+}
+
 export type Sfx =
   | 'tap'
   | 'score'
@@ -80,6 +105,11 @@ export type Sfx =
   | 'tick'
   | 'book'
   | 'box'
+  | 'dice'
+  | 'hop'
+  | 'six'
+  | 'home'
+  | 'capture'
 
 export function play(sfx: Sfx) {
   switch (sfx) {
@@ -145,6 +175,38 @@ export function play(sfx: Sfx) {
       break
     case 'box':
       beep([{ freq: 700, dur: 0.07, type: 'square', gain: 0.035 }])
+      break
+    case 'dice':
+      noiseBurst(0.05, 0.07, 0, 1400 + Math.random() * 900)
+      beep([
+        { freq: 160 + Math.random() * 80, dur: 0.04, type: 'square', gain: 0.028 },
+        { freq: 420 + Math.random() * 120, dur: 0.03, type: 'triangle', gain: 0.02, delay: 0.02 },
+      ])
+      break
+    case 'hop':
+      noiseBurst(0.045, 0.05, 0, 900)
+      beep([{ freq: 540 + Math.random() * 80, dur: 0.05, type: 'triangle', gain: 0.04 }])
+      break
+    case 'six':
+      beep([
+        { freq: 523, dur: 0.08, type: 'triangle', gain: 0.08 },
+        { freq: 659, dur: 0.08, type: 'triangle', gain: 0.08, delay: 0.08 },
+        { freq: 784, dur: 0.14, type: 'triangle', gain: 0.09, delay: 0.16 },
+      ])
+      break
+    case 'home':
+      beep([
+        { freq: 392, dur: 0.08, type: 'sine', gain: 0.06 },
+        { freq: 523, dur: 0.1, type: 'sine', gain: 0.07, delay: 0.08 },
+        { freq: 784, dur: 0.16, type: 'triangle', gain: 0.08, delay: 0.16 },
+      ])
+      break
+    case 'capture':
+      noiseBurst(0.09, 0.08, 0, 500)
+      beep([
+        { freq: 240, dur: 0.08, type: 'sawtooth', gain: 0.05 },
+        { freq: 140, dur: 0.16, type: 'square', gain: 0.04, delay: 0.06 },
+      ])
       break
   }
 }

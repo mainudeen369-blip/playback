@@ -57,6 +57,23 @@ export function absPath(player: number, pos: number) {
   return (START[player] + pos) % 52
 }
 
+const YARD_ORIGIN: Array<[number, number]> = [
+  [0, 9],
+  [9, 0],
+]
+const YARD_SPOTS: Array<[number, number]> = [
+  [1.2, 1.2],
+  [3.7, 1.2],
+  [1.2, 3.7],
+  [3.7, 3.7],
+]
+
+export function yardCenter(player: number, index: number): Cell {
+  const [ox, oy] = YARD_ORIGIN[player]
+  const [dx, dy] = YARD_SPOTS[index]
+  return [oy + 0.48 + dy * 0.92, ox + 0.48 + dx * 0.92]
+}
+
 export function tokenCell(player: number, pos: number, index: number): Cell {
   if (pos === -1) return YARD_SLOTS[player][index]
   if (pos === 57) return [7, 7]
@@ -65,12 +82,45 @@ export function tokenCell(player: number, pos: number, index: number): Cell {
   return LUDO_PATH[abs ?? 0]
 }
 
-export function cellKind(r: number, c: number): 'yard0' | 'yard1' | 'path' | 'home' | 'stretch0' | 'stretch1' | 'empty' {
+export function tokenPoint(player: number, pos: number, index: number): Cell {
+  if (pos === -1) return yardCenter(player, index)
+  const [r, c] = tokenCell(player, pos, index)
+  return [r + 0.5, c + 0.5]
+}
+
+export const SAFE_ABS = new Set([0, 8, 13, 21, 26, 34, 39, 47])
+
+export function cellKind(
+  r: number,
+  c: number,
+): 'yard0' | 'yard1' | 'yardY' | 'yardB' | 'path' | 'home' | 'stretch0' | 'stretch1' | 'stretchY' | 'stretchB' | 'empty' {
   if (r >= 9 && r <= 14 && c >= 0 && c <= 5) return 'yard0'
   if (r >= 0 && r <= 5 && c >= 9 && c <= 14) return 'yard1'
+  if (r >= 0 && r <= 5 && c >= 0 && c <= 5) return 'yardY'
+  if (r >= 9 && r <= 14 && c >= 9 && c <= 14) return 'yardB'
   if (r >= 6 && r <= 8 && c >= 6 && c <= 8) return 'home'
   if (r === 7 && c >= 1 && c <= 5) return 'stretch0'
   if (r === 7 && c >= 9 && c <= 13) return 'stretch1'
+  if (c === 7 && r >= 1 && r <= 5) return 'stretchY'
+  if (c === 7 && r >= 9 && r <= 13) return 'stretchB'
   if ((r >= 6 && r <= 8) || (c >= 6 && c <= 8)) return 'path'
   return 'empty'
+}
+
+export function pathIndexAt(r: number, c: number) {
+  return LUDO_PATH.findIndex(([pr, pc]) => pr === r && pc === c)
+}
+
+export function walkCells(player: number, from: number, to: number, index: number): Cell[] {
+  if (from === to) return [tokenCell(player, to, index)]
+  const steps: Cell[] = []
+  if (from === -1) {
+    steps.push(tokenCell(player, 0, index))
+    from = 0
+  }
+  const dir = to > from ? 1 : -1
+  for (let pos = from + dir; dir > 0 ? pos <= to : pos >= to; pos += dir) {
+    steps.push(tokenCell(player, pos, index))
+  }
+  return steps
 }

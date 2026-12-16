@@ -10,9 +10,9 @@ import { listBoard, recordBoard, type BoardEntry } from '../../lib/leaderboard'
 import { copyRoomLink, roomJoinUrl, shareRoomInvite } from '../../lib/roomLink'
 import { play, unlockAudio } from '../../lib/sound'
 import { useMatchClock } from '../shared/clock'
-import { dealPlayers, findByRole } from './logic'
+import { accuserRole, dealPlayers, findByRole } from './logic'
 import PaperChit from './PaperChit'
-import type { Phase, Player, Role } from './types'
+import { MAX_PLAYERS, MIN_PLAYERS, ROLE_POINTS, roundPoints, type Phase, type Player, type Role } from './types'
 
 type Props = { onExit: () => void; initialRoom?: Room | null }
 type Mode = 'menu' | 'local' | 'online'
@@ -23,6 +23,8 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
   const [mode, setMode] = useState<Mode>(initialRoom ? 'online' : 'menu')
   const [phase, setPhase] = useState<Phase>(initialRoom ? 'lobby' : 'lobby')
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4'])
+  const [playerCount, setPlayerCount] = useState(4)
+  const [roundAwards, setRoundAwards] = useState<Record<string, number>>({})
   const [players, setPlayers] = useState<Player[]>([])
   const [turnIndex, setTurnIndex] = useState(0)
   const [coverOn, setCoverOn] = useState(false)
@@ -39,7 +41,7 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
   const [localRound, setLocalRound] = useState(1)
 
   const turnPlayer = players[turnIndex]
-  const sipahi = useMemo(() => findByRole(players, 'Sipahi'), [players])
+  const sipahi = useMemo(() => findByRole(players, accuserRole(players)), [players])
   const chor = useMemo(() => findByRole(players, 'Chor'), [players])
   const playing = mode !== 'menu' && phase !== 'lobby'
   const matchRound = mode === 'online' ? (room?.payload.round ?? 1) + (phase === 'lobby' ? 0 : 0) : localRound
@@ -56,10 +58,13 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
       recordBoard('raja-rani', {
         name: user?.displayName || 'Player',
         seconds: Math.max(1, seconds),
-        score: caught ? 1 : 0,
+        score:
+          mode === 'online'
+            ? roundAwards[user?.id || ''] ?? 0
+            : roundAwards[players[0]?.id || ''] ?? 0,
       }),
     )
-  }, [phase, matchRound, mode, room?.code, seconds, caught, user?.displayName])
+  }, [phase, matchRound, mode, room?.code, seconds, caught, user?.displayName, user?.id, roundAwards, players])
 
   useEffect(() => {
     if (initialRoom) {
@@ -113,6 +118,13 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
     setTurnIndex(next.payload.turnIndex ?? 0)
     setAccusation(next.payload.accusation ?? null)
     setCaught(next.payload.caught ?? null)
+    if (next.status === 'result') {
+      const awards: Record<string, number> = {}
+      next.players.forEach((p) => {
+        if (p.role) awards[p.userId] = roundPoints(p.role as Role, Boolean(next.payload.caught))
+      })
+      setRoundAwards(awards)
+    }
     setPlayers(
       next.players.map((p, index) => ({
         id: p.userId,
@@ -132,6 +144,7 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
     setTurnIndex(0)
     setAccusation(null)
     setCaught(null)
+    setRoundAwards({})
     setCoverOn(false)
     setPhase('dealing')
     setMode('local')
@@ -142,7 +155,7 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
     unlockAudio()
     play('unfold')
     setPlayers((prev) => prev.map((p, i) => (i === turnIndex ? { ...p, opened: true } : p)))
-    setPopupPoints(10)
+    setPopupPoints(ROLE_POINTS[turnPlayer.role])
     setPhase('privateReveal')
   }
 
@@ -165,7 +178,9 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
     play(win ? 'win' : 'lose')
     setAccusation(playerId)
     setCaught(win)
-    setPopupPoints(win ? 50 : 30)
+    const awards = Object.fromEntries(players.map((player) => [player.id, roundPoints(player.role, win)]))
+    setRoundAwards(awards)
+    setPopupPoints(win ? ROLE_POINTS.Sipahi : ROLE_POINTS.Sipahi)
     setPhase('result')
   }
 
@@ -183,8 +198,19 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
     setTurnIndex(0)
     setAccusation(null)
     setCaught(null)
+    setRoundAwards({})
     setCoverOn(false)
     setPhase('dealing')
+  }
+
+  function changePlayerCount(nextCount: number) {
+    const count = Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, nextCount))
+    setPlayerCount(count)
+    setNames((prev) => {
+      const next = [...prev]
+      while (next.length < count) next.push(`Player ${next.length + 1}`)
+      return next.slice(0, count)
+    })
   }
 
   async function createOnline() {
@@ -277,7 +303,9 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
     try {
       const res = await api.accuse(room.code, targetUserId)
       play(res.caught ? 'win' : 'lose')
-      setPopupPoints(res.awarded)
+      const mine = res.awards?.find((item) => item.userId === user?.id)?.points ?? res.awarded
+      setPopupPoints(mine)
+      if (res.awards) setRoundAwards(Object.fromEntries(res.awards.map((item) => [item.userId, item.points])))
       applyOnlineRoom(res.room)
       void refresh()
     } catch (err) {
@@ -346,6 +374,25 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
 
           {mode === 'local' && phase === 'lobby' && (
             <section className="space-y-4 pt-2">
+              <div className="rounded-[16px] border border-[#e5d8c5] bg-white p-3">
+                <p className="mb-2 text-sm font-extrabold">Players</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {[4, 5, 6].map((count) => (
+                    <button
+                      key={count}
+                      type="button"
+                      onClick={() => changePlayerCount(count)}
+                      className={`min-h-11 rounded-xl text-sm font-extrabold ${playerCount === count ? 'bg-[#211e37] text-[#fff7e9]' : 'bg-[#f4e6cf] text-[#211e37]'}`}
+                    >
+                      {count}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs font-semibold text-[#594e60]">
+                  Raja 1000 · Rani 500{playerCount >= 6 ? ' · Mantri 300' : ''} · Sipahi 200
+                  {playerCount >= 5 ? ' · Police 100' : ''} · Thief 0
+                </p>
+              </div>
               {names.map((name, index) => (
                 <label key={index} className="block">
                   <span className="mb-1 block text-xs font-bold uppercase">Seat {index + 1}</span>
@@ -448,7 +495,8 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
               </div>
               <div>
                 <p className="mb-2 text-sm font-extrabold">
-                  Players {room.players.length}/4 {room.players.length < 4 ? '· waiting for friends' : '· ready to start'}
+                  Players {room.players.length}/{MAX_PLAYERS}{' '}
+                  {room.players.length < MIN_PLAYERS ? '· waiting for friends' : '· host can start'}
                 </p>
                 <ul className="space-y-2">
                   {room.players.map((p) => (
@@ -458,11 +506,15 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
                       {p.userId === room.hostId ? ` · ${t('host')}` : ''}
                     </li>
                   ))}
-                  {Array.from({ length: Math.max(0, 4 - room.players.length) }).map((_, i) => (
+                  {Array.from({ length: Math.max(0, MAX_PLAYERS - room.players.length) }).map((_, i) => (
                     <li key={`empty-${i}`} className="rounded-xl border border-dashed border-[#d7c4a4] px-3 py-2 text-sm font-semibold text-[#8a7d6c]">
                       Empty seat — waiting…
                     </li>
                   ))}
+                  <p className="pt-1 text-xs font-semibold text-[#594e60]">
+                    Raja 1000 · Rani 500{room.players.length >= 6 ? ' · Mantri 300' : ''} · Sipahi 200
+                    {room.players.length >= 5 ? ' · Police 100' : ''} · Thief 0. Start with 4 to 6 players.
+                  </p>
                 </ul>
               </div>
               <div className="rounded-[16px] border border-[#e5d8c5] bg-white p-3">
@@ -490,17 +542,17 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
                 <>
                   <button
                     type="button"
-                    disabled={room.players.length !== 4}
+                    disabled={room.players.length < MIN_PLAYERS}
                     onClick={() => void startOnline()}
                     className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white disabled:opacity-50"
                   >
-                    {room.players.length === 4 ? t('startGame') : `Need ${4 - room.players.length} more player(s)`}
+                    {room.players.length >= MIN_PLAYERS ? t('startGame') : `Need ${MIN_PLAYERS - room.players.length} more player(s)`}
                   </button>
-                  <p className="text-center text-xs font-semibold text-[#594e60]">Only the host can start. Raja Rani needs exactly 4 players.</p>
+                  <p className="text-center text-xs font-semibold text-[#594e60]">You created this room and you play too. Start when 4 to 6 players are in.</p>
                 </>
               ) : (
                 <p className="rounded-xl bg-[#fff3d1] px-3 py-2 text-center text-sm font-semibold text-[#9A5B00]">
-                  Waiting for host to start when all 4 have joined…
+                  Waiting for the host to start once 4 to 6 players are in…
                 </p>
               )}
               {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
@@ -524,7 +576,13 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
                   label={mode === 'local' ? turnPlayer?.name : room?.players[turnIndex]?.displayName}
                   size="lg"
                   lang={lang}
-                  pointsAwarded={phase === 'privateReveal' ? popupPoints : null}
+                  pointsAwarded={
+                    phase === 'privateReveal'
+                      ? ROLE_POINTS[
+                          (mode === 'local' ? turnPlayer?.role : room?.players[turnIndex]?.role) as Role
+                        ] ?? popupPoints
+                      : null
+                  }
                   onToggle={
                     phase === 'dealing' && (mode === 'local' || myOnlineTurn)
                       ? mode === 'local'
@@ -564,26 +622,35 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
               <div className="rounded-[18px] border border-[#9ad7cf] bg-[#e7faf6] p-4">
                 <p className="text-xs font-extrabold tracking-[0.14em] text-[#0f766e] uppercase">{t('accusation')}</p>
                 <h2 className="font-display text-2xl font-extrabold tracking-tight">
-                  {mode === 'local' ? sipahi?.name : room?.players.find((p) => p.role === 'Sipahi')?.displayName} · {roleLabel(lang, 'Sipahi')}
+                  {mode === 'local'
+                    ? sipahi?.name
+                    : room?.players.find((p) => p.role === (room.players.some((x) => x.role === 'Sipahi') ? 'Sipahi' : 'Police'))?.displayName}{' '}
+                  · {roleLabel(lang, mode === 'local' ? accuserRole(players) : room?.players.some((p) => p.role === 'Sipahi') ? 'Sipahi' : 'Police')}
                 </h2>
                 <p className="mt-1 text-sm font-semibold text-[#0f766e]">{t('onlyPoliceAccuse')}</p>
                 {mode === 'local' ? (
-                  <p className="mt-1 text-xs font-bold text-[#594e60]">Pass the phone to Police only.</p>
+                  <p className="mt-1 text-xs font-bold text-[#594e60]">Pass the phone to Sipahi only.</p>
                 ) : null}
               </div>
-              {mode === 'online' && room?.players.find((x) => x.role === 'Sipahi')?.userId !== user?.id ? (
+              {mode === 'online' &&
+              room?.players.find((x) => x.role === (room.players.some((p) => p.role === 'Sipahi') ? 'Sipahi' : 'Police'))?.userId !== user?.id ? (
                 <p className="rounded-xl bg-[#fff3d1] px-3 py-2 text-center text-sm font-semibold text-[#9A5B00]">
                   {t('onlyPoliceAccuse')} — waiting…
                 </p>
               ) : null}
               <div className="grid grid-cols-2 gap-3">
                 {(mode === 'local' ? players : room?.players || [])
-                  .filter((p) => (mode === 'local' ? (p as Player).role !== 'Sipahi' : (p as Room['players'][number]).role !== 'Sipahi'))
+                  .filter((p) =>
+                    mode === 'local'
+                      ? (p as Player).role !== accuserRole(players)
+                      : (p as Room['players'][number]).role !== 'Sipahi' && (p as Room['players'][number]).role !== (room?.players.some((x) => x.role === 'Sipahi') ? 'Sipahi' : 'Police'),
+                  )
                   .map((p) => {
                     const id = mode === 'local' ? (p as Player).id : (p as Room['players'][number]).userId
                     const name = mode === 'local' ? (p as Player).name : (p as Room['players'][number]).displayName
                     const canAccuse =
-                      mode === 'local' || room?.players.find((x) => x.role === 'Sipahi')?.userId === user?.id
+                      mode === 'local' ||
+                      room?.players.find((x) => x.role === (room.players.some((p) => p.role === 'Sipahi') ? 'Sipahi' : 'Police'))?.userId === user?.id
                     return (
                       <button
                         key={id}
@@ -610,16 +677,20 @@ export default function RajaRaniGame({ onExit, initialRoom = null }: Props) {
               <div className={`rounded-[22px] p-4 text-center ${caught ? 'border border-[#86d5b0] bg-[#e7f8ef]' : 'border border-[#f2b4ad] bg-[#ffe8e5]'}`}>
                 <p className="text-xs font-extrabold tracking-[0.14em] uppercase">{caught ? t('caught') : t('escaped')}</p>
                 <h2 className="font-display text-3xl font-extrabold tracking-tight">
-                  {caught ? roleLabel(lang, 'Sipahi') : roleLabel(lang, 'Chor')}
+                  {caught
+                    ? roleLabel(lang, mode === 'local' ? accuserRole(players) : room?.players.some((p) => p.role === 'Sipahi') ? 'Sipahi' : 'Police')
+                    : roleLabel(lang, 'Chor')}
                 </h2>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 {(mode === 'local' ? players : room?.players || []).map((p) => {
                   const role = (mode === 'local' ? (p as Player).role : (p as Room['players'][number]).role) as Role
                   const name = mode === 'local' ? (p as Player).name : (p as Room['players'][number]).displayName
+                  const id = mode === 'local' ? (p as Player).id : (p as Room['players'][number]).userId
+                  const pts = roundAwards[id] ?? roundPoints(role, Boolean(caught))
                   return (
                     <div key={name + role} className="flex flex-col items-center gap-2 rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] p-3">
-                      <PaperChit role={role} open label={name} lang={lang} />
+                      <PaperChit role={role} open label={name} lang={lang} pointsAwarded={pts} />
                     </div>
                   )
                 })}

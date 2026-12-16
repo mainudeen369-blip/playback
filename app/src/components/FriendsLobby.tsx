@@ -79,11 +79,11 @@ export default function FriendsLobby({ onExit, onEnterRajaRani, initialMode = 'm
         <div className="rounded-[22px] border border-[#d7c4a4] bg-[#fff9ef] p-4 shadow-sm">
           <p className="font-display text-2xl font-extrabold">Play with friends</p>
           <p className="mt-1 text-sm text-[#594e60]">
-            Create a room → share the code → when 4 players are in, the host starts Raja Rani.
+            Create a room, sit as a player, share the code, then start when 4 to 6 friends are in.
           </p>
           <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm font-semibold text-[#594e60]">
             <li>Create or join</li>
-            <li>Wait until 4 seats are filled</li>
+            <li>Host plays too and waits for 4 to 6 players</li>
             <li>Host taps Start game</li>
           </ol>
         </div>

@@ -1,6 +1,4 @@
-import type { Player, Role } from './types'
-
-const ROLES: Role[] = ['Raja', 'Rani', 'Chor', 'Sipahi']
+import { rolesForCount, type Player, type Role } from './types'
 
 function shuffle<T>(items: T[]): T[] {
   const next = [...items]
@@ -12,15 +10,21 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 export function dealPlayers(names: string[]): Player[] {
-  const roles = shuffle(ROLES)
-  return names.slice(0, 4).map((name, index) => ({
+  const count = Math.min(6, Math.max(4, names.length))
+  const roles = shuffle(rolesForCount(count))
+  return names.slice(0, count).map((name, index) => ({
     id: `p${index + 1}`,
     name: name.trim() || `Player ${index + 1}`,
     role: roles[index],
     opened: false,
+    points: 0,
   }))
 }
 
 export function findByRole(players: Player[], role: Role) {
   return players.find((player) => player.role === role)
+}
+
+export function accuserRole(players: Player[]): Role {
+  return players.some((player) => player.role === 'Sipahi') ? 'Sipahi' : 'Police'
 }

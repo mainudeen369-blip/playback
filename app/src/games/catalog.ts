@@ -38,7 +38,7 @@ export const CATALOG: CatalogGame[] = [
     play: 'bg-[#C2410C]',
     category: 'Guessing Games',
     players: '4–6 Players',
-    rules: 'Write Raja, Rani, Thief, and Police on four slips. Shuffle and draw one each. Only the Police may guess who is the Thief before everyone reveals.',
+    rules: 'Draw slips for 4 to 6 players. Raja 1000, Rani 500, Mantri 300, Sipahi 200, Police 100, Thief 0. Only Sipahi may guess who is the Thief.',
   },
   {
     id: 'finger-cricket',

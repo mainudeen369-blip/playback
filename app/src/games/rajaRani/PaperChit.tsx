@@ -65,9 +65,9 @@ export default function PaperChit({ role, open, label, onToggle, disabled, size 
             <span className="text-[11px] leading-snug font-semibold" style={{ color: meta.ink }}>
               {roleHint(lang === 'hi' ? 'hi' : 'en', role)}
             </span>
-            {pointsAwarded ? (
+            {pointsAwarded != null ? (
               <span className="mt-2 rounded-full bg-[#211e37] px-3 py-1 text-xs font-extrabold text-[#ffd27c]">
-                +{pointsAwarded} points / புள்ளிகள்
+                {pointsAwarded} points / புள்ளிகள்
               </span>
             ) : null}
           </span>

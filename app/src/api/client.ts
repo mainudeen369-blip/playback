@@ -132,7 +132,12 @@ export const api = {
   passTurn: (code: string) =>
     request<{ room: Room }>(`/api/rooms/${code}/pass`, { method: 'POST' }),
   accuse: (code: string, targetUserId: string) =>
-    request<{ room: Room; caught: boolean; awarded: number }>(`/api/rooms/${code}/accuse`, {
+    request<{
+      room: Room
+      caught: boolean
+      awarded: number
+      awards?: Array<{ userId: string; role: string; points: number }>
+    }>(`/api/rooms/${code}/accuse`, {
       method: 'POST',
       body: JSON.stringify({ targetUserId }),
     }),

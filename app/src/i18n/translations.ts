@@ -24,7 +24,7 @@ const dict = {
     lobby: 'லாபி',
     playRajaRani: 'ராஜா ராணி விளையாடு',
     foldPassAccuse: 'மடி. அனுப்பு. குற்றம் சாட்டு.',
-    rajaRaniHelp: 'நான்கு சீட்டுகள்: ராஜா, ராணி, திருடன், போலீஸ். போலீஸ் மட்டும் திருடனைக் கண்டுபிடிக்க வேண்டும்.',
+    rajaRaniHelp: '4 முதல் 6 சீட்டுகள். ராஜா 1000, ராணி 500, சிப்பாய் 200, போலீஸ் 100, திருடன் 0. சிப்பாய் மட்டும் திருடனைக் கண்டுபிடிக்க வேண்டும்.',
     createRoom: 'அறை உருவாக்கு',
     joinRoom: 'அறையில் சேர்',
     roomCode: 'அறை குறியீடு',
@@ -39,7 +39,7 @@ const dict = {
     foldPass: 'மடித்து அடுத்தவருக்கு அனுப்பு',
     accusation: 'குற்றச்சாட்டு நேரம்',
     accuseAsChor: 'திருடன் இவரா?',
-    onlyPoliceAccuse: 'போலீஸ் மட்டும் திருடனைச் சுட்டலாம்',
+    onlyPoliceAccuse: 'சிப்பாய் மட்டும் திருடனைச் சுட்டலாம்',
     caught: 'பிடிபட்டார்!',
     escaped: 'தப்பிவிட்டார்!',
     playAgain: 'மீண்டும் விளையாடு',
@@ -60,11 +60,15 @@ const dict = {
     roleRaja: 'ராஜா',
     roleRani: 'ராணி',
     roleChor: 'திருடன்',
-    roleSipahi: 'போலீஸ்',
-    hintRaja: 'ராஜா. அமைதியாக இருங்கள் — போலீஸ் திருடனைப் பிடிக்க வேண்டும்.',
+    roleSipahi: 'சிப்பாய்',
+    rolePolice: 'போலீஸ்',
+    roleMantri: 'மந்திரி',
+    hintRaja: 'ராஜா. அமைதியாக இருங்கள் — சிப்பாய் திருடனைப் பிடிக்க வேண்டும்.',
     hintRani: 'ராணி. முடிவு வரை முகம் மாற்ற வேண்டாம்.',
     hintChor: 'திருடன். பிடிபடாமல் இருக்க பாசாங்கு செய்யுங்கள்.',
-    hintSipahi: 'போலீஸ். திருடன் யார் என்று நீங்கள் மட்டும் சுட்ட வேண்டும்.',
+    hintSipahi: 'சிப்பாய். திருடன் யார் என்று நீங்கள் மட்டும் சுட்ட வேண்டும்.',
+    hintPolice: 'போலீஸ். அறையை கவனிக்கவும். சிப்பாய் குற்றம் சாட்டுவார்.',
+    hintMantri: 'மந்திரி. அமைதியாக இருங்கள், ரகசியத்தை காப்பாற்றுங்கள்.',
   },
   en: {
     appName: 'Playback',
@@ -83,7 +87,7 @@ const dict = {
     lobby: 'Lobby',
     playRajaRani: 'Play Raja Rani',
     foldPassAccuse: 'Fold. Pass. Accuse.',
-    rajaRaniHelp: 'Four slips: Raja, Rani, Thief, Police. Only the Police can find the Thief.',
+    rajaRaniHelp: 'Play with 4 to 6 slips. Raja 1000, Rani 500, Sipahi 200, Police 100, Thief 0. Only Sipahi can find the Thief.',
     createRoom: 'Create room',
     joinRoom: 'Join room',
     roomCode: 'Room code',
@@ -98,7 +102,7 @@ const dict = {
     foldPass: 'Fold & pass to next',
     accusation: 'Accusation time',
     accuseAsChor: 'Is this the Thief?',
-    onlyPoliceAccuse: 'Only Police can point out the Thief',
+    onlyPoliceAccuse: 'Only Sipahi can point out the Thief',
     caught: 'Caught!',
     escaped: 'Escaped!',
     playAgain: 'Play again',
@@ -119,11 +123,15 @@ const dict = {
     roleRaja: 'Raja',
     roleRani: 'Rani',
     roleChor: 'Thief',
-    roleSipahi: 'Police',
-    hintRaja: 'The king. Watch quietly — only Police must catch the Thief.',
+    roleSipahi: 'Sipahi',
+    rolePolice: 'Police',
+    roleMantri: 'Mantri',
+    hintRaja: 'The king. Watch quietly — only Sipahi must catch the Thief.',
     hintRani: 'The queen. Keep a straight face until the end.',
     hintChor: 'The thief. Bluff hard — don’t get pointed out.',
-    hintSipahi: 'The police. Only you can accuse who you think is the Thief.',
+    hintSipahi: 'The Sipahi. Only you can accuse who you think is the Thief.',
+    hintPolice: 'The police. Watch the room. Sipahi makes the accusation.',
+    hintMantri: 'The minister. Stay calm and keep the secret.',
   },
   hi: {
     appName: 'प्लेबैक',
@@ -142,7 +150,7 @@ const dict = {
     lobby: 'लॉबी',
     playRajaRani: 'राजा रानी खेलें',
     foldPassAccuse: 'मोड़ो. पास करो. आरोप लगाओ.',
-    rajaRaniHelp: 'चार पर्चियाँ: राजा, रानी, चोर, पुलिस. सिर्फ पुलिस चोर को ढूँढे।',
+    rajaRaniHelp: '4 से 6 पर्चियाँ. राजा 1000, रानी 500, सिपाही 200, पुलिस 100, चोर 0. सिर्फ सिपाही चोर ढूँढे।',
     createRoom: 'कमरा बनाएं',
     joinRoom: 'कमरे में जुड़ें',
     roomCode: 'रूम कोड',
@@ -157,7 +165,7 @@ const dict = {
     foldPass: 'मोड़कर अगले को दें',
     accusation: 'आरोप का समय',
     accuseAsChor: 'क्या यही चोर है?',
-    onlyPoliceAccuse: 'सिर्फ पुलिस चोर को बता सकती है',
+    onlyPoliceAccuse: 'सिर्फ सिपाही चोर को बता सकता है',
     caught: 'पकड़ा गया!',
     escaped: 'बच निकला!',
     playAgain: 'फिर खेलें',
@@ -178,11 +186,15 @@ const dict = {
     roleRaja: 'राजा',
     roleRani: 'रानी',
     roleChor: 'चोर',
-    roleSipahi: 'पुलिस',
-    hintRaja: 'राजा. शांत रहें — सिर्फ पुलिस चोर पकड़े.',
+    roleSipahi: 'सिपाही',
+    rolePolice: 'पुलिस',
+    roleMantri: 'मंत्री',
+    hintRaja: 'राजा. शांत रहें — सिर्फ सिपाही चोर पकड़े.',
     hintRani: 'रानी. अंत तक चेहरा न बदलें.',
     hintChor: 'चोर. पकड़े बिना बचें.',
-    hintSipahi: 'पुलिस. सिर्फ आप चोर पर आरोप लगा सकते हैं.',
+    hintSipahi: 'सिपाही. सिर्फ आप चोर पर आरोप लगा सकते हैं.',
+    hintPolice: 'पुलिस. कमरे पर नज़र रखें. आरोप सिपाही लगाएगा.',
+    hintMantri: 'मंत्री. शांत रहें और रहस्य रखें.',
   },
 } as const
 
@@ -199,22 +211,26 @@ export function t(lang: Lang, key: TranslationKey, vars?: Record<string, string 
   return text
 }
 
-export function roleLabel(lang: Lang, role: 'Raja' | 'Rani' | 'Chor' | 'Sipahi') {
+export function roleLabel(lang: Lang, role: 'Raja' | 'Rani' | 'Mantri' | 'Sipahi' | 'Police' | 'Chor') {
   const map = {
     Raja: 'roleRaja',
     Rani: 'roleRani',
-    Chor: 'roleChor',
+    Mantri: 'roleMantri',
     Sipahi: 'roleSipahi',
+    Police: 'rolePolice',
+    Chor: 'roleChor',
   } as const
   return t(lang, map[role])
 }
 
-export function roleHint(lang: Lang, role: 'Raja' | 'Rani' | 'Chor' | 'Sipahi') {
+export function roleHint(lang: Lang, role: 'Raja' | 'Rani' | 'Mantri' | 'Sipahi' | 'Police' | 'Chor') {
   const map = {
     Raja: 'hintRaja',
     Rani: 'hintRani',
-    Chor: 'hintChor',
+    Mantri: 'hintMantri',
     Sipahi: 'hintSipahi',
+    Police: 'hintPolice',
+    Chor: 'hintChor',
   } as const
   return t(lang, map[role])
 }
