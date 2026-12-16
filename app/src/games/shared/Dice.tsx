@@ -35,67 +35,219 @@ const PIPS: Record<number, Array<[number, number]>> = {
   ],
 }
 
+const FACE_CLASS: Record<number, string> = {
+  1: 'die-face-1',
+  2: 'die-face-2',
+  3: 'die-face-3',
+  4: 'die-face-4',
+  5: 'die-face-5',
+  6: 'die-face-6',
+}
+
+const REST: Record<number, { x: number; y: number; z: number }> = {
+  1: { x: -12, y: 18, z: 0 },
+  2: { x: -12, y: 18 - 90, z: 0 },
+  3: { x: -12 - 90, y: 18, z: 0 },
+  4: { x: -12 + 90, y: 18, z: 0 },
+  5: { x: -12, y: 18 + 90, z: 0 },
+  6: { x: -12, y: 18 + 180, z: 0 },
+}
+
+const TUMBLE_MS = 980
+const LAND_MS = 480
+
+type Spin = { x: number; y: number; z: number }
+
+const valueRef = { current: null as number | null }
+
+function restFor(value: number | null): Spin {
+  return REST[value && value >= 1 && value <= 6 ? value : 1]
+}
+
+function ahead(current: number, target: number, dir: number) {
+  let dest = target
+  if (dir >= 0) {
+    while (dest < current + 220) dest += 360
+  } else {
+    while (dest > current - 220) dest -= 360
+  }
+  return dest
+}
+
+function easeOut(t: number) {
+  return 1 - (1 - t) * (1 - t) * (1 - t)
+}
+
 export function useDiceRoll() {
   const [face, setFace] = useState<number | null>(null)
-  const [rolling, setRolling] = useState(false)
+  const [phase, setPhase] = useState<'idle' | 'rolling' | 'landing'>('idle')
   const lock = useRef(false)
-  const timer = useRef(0)
+  const tick = useRef(0)
+  const tumble = useRef(0)
+  const land = useRef(0)
 
-  useEffect(() => () => window.clearInterval(timer.current), [])
+  useEffect(
+    () => () => {
+      window.clearInterval(tick.current)
+      window.clearTimeout(tumble.current)
+      window.clearTimeout(land.current)
+    },
+    [],
+  )
 
   function spin(onDone: (n: number) => void) {
     if (lock.current) return
     lock.current = true
-    setRolling(true)
-    let ticks = 0
-    window.clearInterval(timer.current)
-    timer.current = window.setInterval(() => {
-      ticks += 1
-      play('dice')
-      setFace(1 + Math.floor(Math.random() * 6))
-      if (ticks < 10) return
-      window.clearInterval(timer.current)
+    setPhase('rolling')
+    setFace(1)
+    play('dice')
+    window.clearInterval(tick.current)
+    window.clearTimeout(tumble.current)
+    window.clearTimeout(land.current)
+    tick.current = window.setInterval(() => play('dice'), 90)
+    tumble.current = window.setTimeout(() => {
+      window.clearInterval(tick.current)
       const n = 1 + Math.floor(Math.random() * 6)
       setFace(n)
-      setRolling(false)
-      lock.current = false
-      onDone(n)
-    }, 55)
+      setPhase('landing')
+      land.current = window.setTimeout(() => {
+        setPhase('idle')
+        lock.current = false
+        onDone(n)
+      }, LAND_MS)
+    }, TUMBLE_MS)
   }
 
   function reset() {
-    window.clearInterval(timer.current)
+    window.clearInterval(tick.current)
+    window.clearTimeout(tumble.current)
+    window.clearTimeout(land.current)
     lock.current = false
-    setRolling(false)
+    setPhase('idle')
     setFace(null)
   }
 
-  return { face, rolling, spin, reset }
+  return { face, rolling: phase !== 'idle', phase, spin, reset }
 }
 
 export default function Dice({
   value,
   rolling = false,
+  landing = false,
 }: {
   value: number | null
   rolling?: boolean
+  landing?: boolean
 }) {
-  const face = value && value >= 1 && value <= 6 ? value : 1
+  const cubeRef = useRef<HTMLDivElement>(null)
+  const shadowRef = useRef<HTMLSpanElement>(null)
+  const spin = useRef<Spin>(restFor(value))
+  const mode = useRef<'idle' | 'rolling' | 'landing'>('idle')
+  const landFrom = useRef<Spin>(restFor(value))
+  const landTo = useRef<Spin>(restFor(value))
+  const landStart = useRef(0)
+  const dir = useRef<Spin>({ x: 1, y: 1, z: 1 })
+  valueRef.current = value
+
+  useEffect(() => {
+    mode.current = rolling ? 'rolling' : landing ? 'landing' : 'idle'
+    if (rolling) {
+      dir.current = {
+        x: Math.random() > 0.5 ? 1 : -1,
+        y: Math.random() > 0.5 ? 1 : -1,
+        z: Math.random() > 0.5 ? 1 : -1,
+      }
+    }
+    if (landing) {
+      landFrom.current = { ...spin.current }
+      const rest = restFor(value)
+      landTo.current = {
+        x: ahead(spin.current.x, rest.x, dir.current.x),
+        y: ahead(spin.current.y, rest.y, dir.current.y),
+        z: ahead(spin.current.z, rest.z, dir.current.z),
+      }
+      landStart.current = performance.now()
+    }
+    if (!rolling && !landing) spin.current = restFor(value)
+  }, [rolling, landing, value])
+
+  useEffect(() => {
+    let alive = true
+    let frame = 0
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    const paint = (lift: number) => {
+      const cube = cubeRef.current
+      const shadow = shadowRef.current
+      if (!cube) return
+      cube.style.transform = `translate3d(0, ${-lift}px, 0) rotateX(${spin.current.x}deg) rotateY(${spin.current.y}deg) rotateZ(${spin.current.z}deg)`
+      if (shadow) {
+        const squash = Math.max(0.62, 1 - lift / 46)
+        shadow.style.transform = `translateX(-50%) scale(${squash})`
+        shadow.style.opacity = String(Math.max(0.28, 0.55 - lift / 80))
+      }
+    }
+
+    const tick = (now: number) => {
+      if (!alive) return
+      if (reduced) {
+        spin.current = restFor(valueRef.current)
+        paint(0)
+      } else if (mode.current === 'rolling') {
+        spin.current = {
+          x: spin.current.x + dir.current.x * 16,
+          y: spin.current.y + dir.current.y * 21,
+          z: spin.current.z + dir.current.z * 11,
+        }
+        const lift = 10 + Math.abs(Math.sin(now / 90)) * 16
+        paint(lift)
+      } else if (mode.current === 'landing') {
+        const t = Math.min(1, (now - landStart.current) / LAND_MS)
+        const e = easeOut(t)
+        spin.current = {
+          x: landFrom.current.x + (landTo.current.x - landFrom.current.x) * e,
+          y: landFrom.current.y + (landTo.current.y - landFrom.current.y) * e,
+          z: landFrom.current.z + (landTo.current.z - landFrom.current.z) * e,
+        }
+        const lift = Math.sin(t * Math.PI) * 10 * (1 - t)
+        paint(lift)
+        if (t >= 1) {
+          spin.current = restFor(valueRef.current)
+          paint(0)
+          mode.current = 'idle'
+        }
+      } else {
+        paint(0)
+      }
+      frame = requestAnimationFrame(tick)
+    }
+
+    frame = requestAnimationFrame(tick)
+    return () => {
+      alive = false
+      cancelAnimationFrame(frame)
+    }
+  }, [])
+
+  const shown = value && value >= 1 && value <= 6 ? value : 1
+  const status = rolling ? 'Rolling…' : landing ? 'Landing…' : value ? `Rolled ${value}` : 'Ready'
+
   return (
     <div className="flex flex-col items-center gap-1">
-      <div
-        className={`dice-face relative size-16 rounded-[16px] bg-[linear-gradient(160deg,#fffdf8_0%,#f3e2c0_100%)] shadow-[0_10px_0_#b08958,0_16px_22px_#3b241055] ring-2 ring-[#7a4b24]/25 md:size-20 ${rolling ? 'dice-rolling' : ''}`}
-        aria-label={value ? `Dice ${value}` : 'Dice'}
-      >
-        {(PIPS[face] || PIPS[1]).map(([x, y], i) => (
-          <span
-            key={i}
-            className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#b91c1c] shadow-[inset_0_1px_0_#fecaca] lg:size-3"
-            style={{ left: `${x}%`, top: `${y}%` }}
-          />
-        ))}
+      <div className="die-scene" aria-label={value ? `Dice ${value}` : 'Dice'}>
+        <span ref={shadowRef} className="die-shadow" />
+        <div ref={cubeRef} className="die-cube">
+          {[1, 2, 3, 4, 5, 6].map((face) => (
+            <div key={face} className={`die-face ${FACE_CLASS[face]}`}>
+              {(PIPS[face] || PIPS[1]).map(([x, y], i) => (
+                <span key={i} className="die-pip" style={{ left: `${x}%`, top: `${y}%` }} />
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
-      <p className="text-xs font-extrabold text-[#913a22]">{rolling ? 'Rolling…' : value ? `Rolled ${value}` : 'Ready'}</p>
+      <p className="text-xs font-extrabold text-[#913a22]">{status}</p>
+      <span className="sr-only">{shown}</span>
     </div>
   )
 }

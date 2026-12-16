@@ -262,17 +262,80 @@
   animation: card-invite 0.6s ease;
 }
 
-@keyframes dice-tumble {
-  0% { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg) translateY(0) scale(1); }
-  25% { transform: rotateX(55deg) rotateY(40deg) rotateZ(18deg) translateY(-8px) scale(1.08); }
-  50% { transform: rotateX(-40deg) rotateY(70deg) rotateZ(-16deg) translateY(-3px) scale(0.96); }
-  75% { transform: rotateX(30deg) rotateY(-50deg) rotateZ(12deg) translateY(-6px) scale(1.04); }
-  100% { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg) translateY(0) scale(1); }
+.die-scene {
+  --die: 72px;
+  --die-half: 36px;
+  position: relative;
+  width: 88px;
+  height: 118px;
+  margin-top: 4px;
+  perspective: 540px;
 }
 
-.dice-rolling {
-  animation: dice-tumble 0.18s linear infinite;
+.die-cube {
+  position: absolute;
+  left: 50%;
+  top: 30px;
+  width: var(--die);
+  height: var(--die);
+  margin-left: calc(var(--die) / -2);
   transform-style: preserve-3d;
+  transform: rotateX(-12deg) rotateY(18deg);
+}
+
+.die-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background:
+    linear-gradient(145deg, #fffef9 0%, #f6e4bc 52%, #e7c992 100%);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -8px 12px #c49a5a55,
+    0 0 0 1px #c4a06a88;
+  backface-visibility: hidden;
+}
+
+.die-face-1 { transform: rotateY(0deg) translateZ(var(--die-half)); }
+.die-face-6 { transform: rotateY(180deg) translateZ(var(--die-half)); }
+.die-face-2 { transform: rotateY(90deg) translateZ(var(--die-half)); }
+.die-face-5 { transform: rotateY(-90deg) translateZ(var(--die-half)); }
+.die-face-3 { transform: rotateX(90deg) translateZ(var(--die-half)); }
+.die-face-4 { transform: rotateX(-90deg) translateZ(var(--die-half)); }
+
+.die-pip {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #fb7185 0%, #b91c1c 46%, #7f1d1d 100%);
+  box-shadow: inset 0 1px 1px #fecaca, 0 1px 0 #7f1d1d55;
+  transform: translate(-50%, -50%);
+}
+
+.die-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 46px;
+  height: 12px;
+  border-radius: 999px;
+  background: radial-gradient(ellipse, #3b241066 0%, transparent 72%);
+  transform: translateX(-50%);
+}
+
+@media (min-width: 768px) {
+  .die-scene {
+    --die: 88px;
+    --die-half: 44px;
+    width: 108px;
+    height: 142px;
+  }
+
+  .die-cube { top: 34px; }
+  .die-face { border-radius: 16px; }
+  .die-pip { width: 13px; height: 13px; }
+  .die-shadow { width: 58px; height: 14px; }
 }
 
 .board-token {

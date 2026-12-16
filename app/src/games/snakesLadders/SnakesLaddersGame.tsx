@@ -148,7 +148,7 @@ export default function SnakesLaddersGame({ onExit }: Props) {
           </div>
           <p className="mt-3 text-center text-sm font-extrabold text-[#7c2d12]">{msg}</p>
           <div className="mt-3 flex justify-center [perspective:520px]">
-            <Dice value={diceRoll.face} rolling={diceRoll.rolling} />
+            <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
           </div>
           <SnakesCanvas positions={shown} />
           <p className="mt-2 text-center text-[11px] font-bold text-[#594e60]">Walk the squares. Ladders lift you up. Snakes slide you down.</p>

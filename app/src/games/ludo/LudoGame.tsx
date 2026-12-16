@@ -217,7 +217,7 @@ export default function LudoGame({ onExit }: Props) {
           </div>
           <p className="mt-3 text-center text-sm font-extrabold text-[#7c2d12]">{msg}</p>
           <div className="mt-3 flex justify-center [perspective:520px]">
-            <Dice value={diceRoll.face} rolling={diceRoll.rolling} />
+            <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
           </div>
           <div className="mt-3">
             <LudoCanvas tokens={shown} turn={turn} canPick={canPick} onPick={(index) => void move(index)} />
