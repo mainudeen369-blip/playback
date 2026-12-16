@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import CuriosityBanner from '../../components/CuriosityBanner'
-import { CATALOG, FEATURED, gameIdByName, type CatalogGame, type HomeGameId } from '../../games/catalog'
+import { CATALOG, gameIdByName, type CatalogGame, type HomeGameId } from '../../games/catalog'
 import { play, unlockAudio } from '../../lib/sound'
 
 export type { HomeGameId }
@@ -129,6 +129,124 @@ function GameCard({ game, onClick }: { game: Game; onClick: () => void }) {
   )
 }
 
+function FeaturedSlider({ games, onOpen }: { games: Game[]; onOpen: (game: Game) => void }) {
+  const scroller = useRef<HTMLDivElement>(null)
+  const paused = useRef(false)
+  const drag = useRef({ active: false, moved: false, x: 0, left: 0 })
+  const [held, setHeld] = useState(false)
+
+  function stopAuto() {
+    if (paused.current) return
+    paused.current = true
+    setHeld(true)
+  }
+
+  function step() {
+    const el = scroller.current
+    const card = el?.querySelector<HTMLElement>('[data-featured-card]')
+    if (!el || !card) return 0
+    const gap = Number.parseFloat(getComputedStyle(el).columnGap || '0') || 0
+    return card.offsetWidth + gap
+  }
+
+  function slide(dir: 1 | -1) {
+    const el = scroller.current
+    if (!el) return
+    const distance = step()
+    if (!distance) return
+    const max = Math.max(0, el.scrollWidth - el.clientWidth)
+    let next = el.scrollLeft + dir * distance
+    if (dir > 0 && el.scrollLeft >= max - 4) next = 0
+    if (dir < 0 && el.scrollLeft <= 4) next = max
+    el.scrollTo({ left: next, behavior: 'smooth' })
+  }
+
+  useEffect(() => {
+    if (held) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const id = window.setInterval(() => {
+      if (!paused.current) slide(1)
+    }, 2000)
+    return () => window.clearInterval(id)
+  }, [held])
+
+  return (
+    <div
+      className="relative"
+      onPointerDown={stopAuto}
+      onTouchStart={stopAuto}
+    >
+      <div className="mb-2 flex items-center justify-end gap-1.5">
+        <button
+          type="button"
+          aria-label="Previous featured games"
+          onClick={() => {
+            stopAuto()
+            slide(-1)
+          }}
+          className="grid size-9 place-items-center rounded-full border border-[#e0d2be] bg-[#fff9ef] text-[#7c2d12]"
+        >
+          <span className="inline-block" style={{ transform: 'rotate(180deg)' }}><Icon name="chevron" size={16} /></span>
+        </button>
+        <button
+          type="button"
+          aria-label="Next featured games"
+          onClick={() => {
+            stopAuto()
+            slide(1)
+          }}
+          className="grid size-9 place-items-center rounded-full border border-[#e0d2be] bg-[#fff9ef] text-[#7c2d12]"
+        >
+          <Icon name="chevron" size={16} />
+        </button>
+      </div>
+      <div
+        ref={scroller}
+        className="featured-slider"
+        aria-label="Featured games slider"
+        onPointerDown={(event) => {
+          stopAuto()
+          if (event.pointerType !== 'mouse') return
+          const el = scroller.current
+          if (!el) return
+          drag.current = { active: true, moved: false, x: event.clientX, left: el.scrollLeft }
+          el.classList.add('is-dragging')
+          el.setPointerCapture(event.pointerId)
+        }}
+        onPointerMove={(event) => {
+          const el = scroller.current
+          if (!drag.current.active || !el) return
+          const dx = event.clientX - drag.current.x
+          if (Math.abs(dx) > 6) drag.current.moved = true
+          el.scrollLeft = drag.current.left - dx
+        }}
+        onPointerUp={(event) => {
+          const el = scroller.current
+          drag.current.active = false
+          el?.classList.remove('is-dragging')
+          if (el?.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId)
+        }}
+        onPointerCancel={() => {
+          drag.current.active = false
+          scroller.current?.classList.remove('is-dragging')
+        }}
+        onClickCapture={(event) => {
+          if (!drag.current.moved) return
+          drag.current.moved = false
+          event.preventDefault()
+          event.stopPropagation()
+        }}
+      >
+        {games.map((game) => (
+          <div key={game.id} data-featured-card className="featured-slide">
+            <GameCard game={game} onClick={() => onOpen(game)} />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function SectionTitle({ title, action }: { title: string; action?: ReactNode }) {
   return <div className="flex min-h-9 items-center justify-between gap-2">
     <h2 className="font-display text-[23px] font-extrabold leading-tight tracking-[-0.055em]">{title}</h2>{action}
@@ -236,7 +354,7 @@ export default function App({
 
           <section aria-label="Featured Games">
             <SectionTitle title="Featured Games" action={<button type="button" onClick={() => go('Games')} className="flex min-h-11 items-center gap-1 rounded-md pl-2 text-sm font-extrabold text-[#913a22]">View all <Icon name="right" size={15}/></button>}/>
-            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-4 lg:grid-cols-4">{FEATURED.map(game => <GameCard key={game.name} game={game} onClick={() => open({type: 'game', game})}/>)}</div>
+            <FeaturedSlider games={CATALOG} onOpen={(game) => open({ type: 'game', game })} />
           </section>
 
           <section aria-label="Game Categories">
