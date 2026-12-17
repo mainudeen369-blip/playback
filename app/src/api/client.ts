@@ -83,6 +83,8 @@ export type Room = {
   limits?: { min: number; max: number }
   disconnectGraceMs?: number
   maxPlayers?: number
+  rev?: number
+  serverNow?: number
   payload: {
     turnIndex?: number
     accusation?: string | null

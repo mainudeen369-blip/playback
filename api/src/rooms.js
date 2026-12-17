@@ -200,6 +200,8 @@ export function getRoom(code, viewerId = null) {
     limits,
     disconnectGraceMs: DISCONNECT_GRACE_MS,
     maxPlayers: MATCH_MAX_PLAYERS,
+    rev: fresh.payload?.rev || 0,
+    serverNow: Date.now(),
   }
 }
 

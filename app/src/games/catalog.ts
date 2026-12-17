@@ -29,7 +29,7 @@ export type CatalogGame = {
   rules: string
 }
 
-export const CATALOG: CatalogGame[] = [
+const CATALOG_ALL: CatalogGame[] = [
   {
     id: 'raja-rani',
     name: 'Raja Rani',
@@ -137,7 +137,7 @@ export const CATALOG: CatalogGame[] = [
     tone: 'bg-[#DCFCE7]',
     play: 'bg-[#15803D]',
     category: 'Board Games',
-    players: '2 Players',
+    players: '2–6 Players',
     rules: 'Roll a die and race to square 100. Ladders lift you up. Snakes slide you down. You must land exactly on 100.',
   },
   {
@@ -147,7 +147,7 @@ export const CATALOG: CatalogGame[] = [
     tone: 'bg-[#DBEAFE]',
     play: 'bg-[#1D4ED8]',
     category: 'Board Games',
-    players: '2 Players',
+    players: '2–6 Players',
     rules: 'Roll a 6 to leave the yard. Walk four tokens around the board and into home. Land on a rival to send them back. Three sixes in a row lose the turn.',
   },
   {
@@ -210,6 +210,14 @@ export const CATALOG: CatalogGame[] = [
     players: '2 Players',
     rules: 'Play a word that starts with the last letter of the previous word. No licensed song lyrics — original words only. First player who cannot continue is out.',
   },
+]
+
+/** Ludo and Snakes & Ladders lead the featured slider; everything else keeps its order. */
+const FRONT: HomeGameId[] = ['ludo', 'snakes-ladders']
+
+export const CATALOG: CatalogGame[] = [
+  ...FRONT.map((id) => CATALOG_ALL.find((game) => game.id === id)).filter((game): game is CatalogGame => Boolean(game)),
+  ...CATALOG_ALL.filter((game) => !FRONT.includes(game.id)),
 ]
 
 export const FEATURED = CATALOG.slice(0, 4)

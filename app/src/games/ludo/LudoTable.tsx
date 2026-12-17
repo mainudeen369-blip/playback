@@ -33,6 +33,7 @@ type Props = {
   hint: string
   alert?: string
   timer?: number | null
+  timerLabel?: string
   voiceOff?: boolean
   muteLabel?: string
   voiceOffLabel?: string
@@ -60,6 +61,7 @@ export default function LudoTable({
   hint,
   alert,
   timer = null,
+  timerLabel = 'to roll',
   voiceOff = false,
   muteLabel = 'Turn off voice',
   voiceOffLabel = 'Voice off',
@@ -154,7 +156,7 @@ export default function LudoTable({
               className={`rounded-full px-3 py-0.5 text-xs font-extrabold ${timer <= 5 ? 'bg-[#9f1239] text-white' : 'bg-[#211e37] text-[#fff7e8]'}`}
               aria-live="polite"
             >
-              {timer}s to roll
+              {timer}s {timerLabel}
             </p>
           ) : null}
           <Dice

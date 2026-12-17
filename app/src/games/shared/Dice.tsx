@@ -81,10 +81,22 @@ function easeOut(t: number) {
 export function useDiceRoll() {
   const [face, setFace] = useState<number | null>(null)
   const [phase, setPhase] = useState<'idle' | 'rolling' | 'landing'>('idle')
-  const lock = useRef(false)
+  const phaseRef = useRef<'idle' | 'rolling' | 'landing'>('idle')
+  const startedAt = useRef(0)
   const tick = useRef(0)
   const tumble = useRef(0)
   const land = useRef(0)
+
+  function clearTimers() {
+    window.clearInterval(tick.current)
+    window.clearTimeout(tumble.current)
+    window.clearTimeout(land.current)
+  }
+
+  function go(next: 'idle' | 'rolling' | 'landing') {
+    phaseRef.current = next
+    setPhase(next)
+  }
 
   useEffect(
     () => () => {
@@ -95,60 +107,60 @@ export function useDiceRoll() {
     [],
   )
 
-  function landOn(n: number) {
-    if (lock.current) return
-    lock.current = true
-    setPhase('rolling')
+  /** Start tumbling right away (used the moment the player taps, before the server answers). */
+  function begin() {
+    if (phaseRef.current === 'rolling') return
+    clearTimers()
+    startedAt.current = Date.now()
+    go('rolling')
     setFace(1)
     play('dice')
-    window.clearInterval(tick.current)
-    window.clearTimeout(tumble.current)
-    window.clearTimeout(land.current)
     tick.current = window.setInterval(() => play('dice'), 90)
+  }
+
+  /** Land on a known value; keeps tumbling for a short minimum so it looks like a real roll. */
+  function landOn(n: number, onDone?: () => void) {
+    if (phaseRef.current !== 'rolling') begin()
+    window.clearTimeout(tumble.current)
+    const wait = Math.max(0, TUMBLE_MS - (Date.now() - startedAt.current))
     tumble.current = window.setTimeout(() => {
       window.clearInterval(tick.current)
       setFace(n)
-      setPhase('landing')
+      go('landing')
       land.current = window.setTimeout(() => {
-        setPhase('idle')
-        lock.current = false
+        go('idle')
+        onDone?.()
       }, LAND_MS)
-    }, TUMBLE_MS)
+    }, wait)
   }
 
   function spin(onDone: (n: number) => void) {
-    if (lock.current) return
-    lock.current = true
-    setPhase('rolling')
-    setFace(1)
-    play('dice')
-    window.clearInterval(tick.current)
-    window.clearTimeout(tumble.current)
-    window.clearTimeout(land.current)
-    tick.current = window.setInterval(() => play('dice'), 90)
-    tumble.current = window.setTimeout(() => {
-      window.clearInterval(tick.current)
-      const n = 1 + Math.floor(Math.random() * 6)
-      setFace(n)
-      setPhase('landing')
-      land.current = window.setTimeout(() => {
-        setPhase('idle')
-        lock.current = false
-        onDone(n)
-      }, LAND_MS)
-    }, TUMBLE_MS)
+    if (phaseRef.current !== 'idle') return
+    const n = 1 + Math.floor(Math.random() * 6)
+    begin()
+    landOn(n, () => onDone(n))
+  }
+
+  /** Stop tumbling without a result (request failed or the server skipped the roll). */
+  function cancel() {
+    if (phaseRef.current !== 'rolling') return
+    clearTimers()
+    go('idle')
+  }
+
+  /** Show a value with no animation (joining mid-game). */
+  function show(n: number | null) {
+    if (phaseRef.current !== 'idle') return
+    setFace(n)
   }
 
   function reset() {
-    window.clearInterval(tick.current)
-    window.clearTimeout(tumble.current)
-    window.clearTimeout(land.current)
-    lock.current = false
-    setPhase('idle')
+    clearTimers()
+    go('idle')
     setFace(null)
   }
 
-  return { face, rolling: phase !== 'idle', phase, spin, landOn, reset }
+  return { face, rolling: phase !== 'idle', phase, spin, begin, landOn, cancel, show, reset }
 }
 
 export default function Dice({
@@ -260,7 +272,7 @@ export default function Dice({
 
   const shown = value && value >= 1 && value <= 6 ? value : 1
   const status = rolling ? 'Rolling…' : landing ? 'Landing…' : value ? `Rolled ${value}` : onRoll ? 'Tap dice' : 'Ready'
-  const canTap = Boolean(onRoll) && !disabled && !rolling && !landing
+  const canTap = Boolean(onRoll) && !disabled && !rolling
 
   const die = (
     <div className={`die-scene ${compact ? 'die-compact' : ''}`} aria-hidden={Boolean(onRoll)}>

@@ -94,8 +94,10 @@ export function getRoomRow(code) {
   return state.rooms.find((r) => r.code === code.toUpperCase()) || null
 }
 
-export function saveRoomRow(room) {
-  const idx = state.rooms.findIndex((r) => r.code === room.code)
+export function saveRoomRow(next) {
+  const idx = state.rooms.findIndex((r) => r.code === next.code)
+  const rev = ((idx >= 0 ? state.rooms[idx].payload?.rev : 0) || 0) + 1
+  const room = { ...next, payload: { ...(next.payload || {}), rev } }
   if (idx >= 0) state.rooms[idx] = room
   else state.rooms.push(room)
   save()

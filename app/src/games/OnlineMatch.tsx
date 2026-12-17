@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import { api, type Room } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
@@ -55,6 +55,10 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
   const { user } = useAuth()
   const { lang, t } = useLanguage()
   const [room, setRoom] = useState(initial)
+  const skew = useRef(initial.serverNow ? initial.serverNow - Date.now() : 0)
+  const actBusy = useRef(false)
+  const lastSeq = useRef<number | null>(null)
+  const autoKey = useRef('')
   const [turnAlert, setTurnAlert] = useState('')
   const [turnVoiceOff, setTurnVoiceOffState] = useState(() => isTurnVoiceOff())
   const wasMyTurn = useRef(false)
@@ -84,19 +88,68 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
   const enoughToStart = room.players.length >= minPlayers
   const turnName = room.players.find((p) => p.userId === match.turnId)?.displayName
 
+  // Every server roll bumps rollSeq, so the dice animates once per roll, even when the same number repeats.
+  const rollSeq = Number(match.rollSeq || 0)
+  const rolledFace = room.game === 'ludo' ? Number(match.lastDice) : Number(match.lastRoll)
   useEffect(() => {
-    const face = room.game === 'ludo' ? Number(match.dice) : Number(match.lastRoll)
-    const key = `${room.game}-${face}-${String(match.turnId || '')}-${String(match.message || '')}`
-    if (!Number.isFinite(face) || face < 1) return
-    if (lastDiceKey.current === key) return
-    lastDiceKey.current = key
-    diceRoll.landOn(face)
-  }, [room.game, match.dice, match.lastRoll, match.turnId, match.message, diceRoll])
+    if (room.game !== 'ludo' && room.game !== 'snakes-ladders') return
+    if (lastSeq.current == null || rollSeq < lastSeq.current) {
+      lastSeq.current = rollSeq
+      if (Number.isFinite(rolledFace) && rolledFace >= 1) diceRoll.show(rolledFace)
+      return
+    }
+    if (rollSeq === lastSeq.current) return
+    lastSeq.current = rollSeq
+    if (!Number.isFinite(rolledFace) || rolledFace < 1) {
+      diceRoll.cancel()
+      return
+    }
+    diceRoll.landOn(rolledFace)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room.game, rollSeq, rolledFace])
 
   useEffect(() => {
-    const tick = window.setInterval(() => setNow(Date.now()), 250)
+    const tick = window.setInterval(() => setNow(Date.now() + skew.current), 250)
     return () => window.clearInterval(tick)
   }, [])
+
+  useEffect(() => {
+    if (!error) return
+    const timer = window.setTimeout(() => setError(''), 4000)
+    return () => window.clearTimeout(timer)
+  }, [error])
+
+  const applyRoom = useCallback((next: Room) => {
+    if (next.serverNow) skew.current = next.serverNow - Date.now()
+    setRoom((prev) => (prev.code === next.code && next.rev != null && prev.rev != null && next.rev < prev.rev ? prev : next))
+  }, [])
+
+  // Only one legal coin to move: play it for the player after a short beat.
+  const myTokensKey = user?.id ? JSON.stringify((match.tokens as Record<string, number[]> | undefined)?.[user.id] ?? null) : ''
+  useEffect(() => {
+    if (room.game !== 'ludo' || !myTurn || !user?.id || match.dice == null) return
+    const dice = Number(match.dice)
+    const mine = (match.tokens as Record<string, number[]> | undefined)?.[user.id]
+    if (!mine) return
+    const seen = new Set<number>()
+    const options: number[] = []
+    mine.forEach((pos, index) => {
+      const ok = pos === 57 ? false : pos === -1 ? dice === 6 : pos + dice <= 57
+      if (ok && !seen.has(pos)) {
+        seen.add(pos)
+        options.push(index)
+      }
+    })
+    if (options.length !== 1) return
+    const key = `${room.code}-${rollSeq}-${options[0]}`
+    const timer = window.setTimeout(() => {
+      if (autoKey.current === key) return
+      autoKey.current = key
+      void act({ type: 'move', index: options[0] })
+    }, 1100)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room.game, room.code, myTurn, match.dice, rollSeq, myTokensKey, user?.id])
 
   useEffect(() => {
     if (room.game !== 'ludo' || room.status !== 'playing') {
@@ -150,30 +203,49 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
     socket.on('connect', join)
     if (socket.connected) join()
     socket.on('room', (next: Room) => {
-      if (next?.code === room.code) setRoom(next)
+      if (next?.code === room.code) applyRoom(next)
     })
     const poll = window.setInterval(() => {
-      void api.getRoom(room.code).then((res) => setRoom(res.room)).catch(() => {})
+      void api.getRoom(room.code).then((res) => applyRoom(res.room)).catch(() => {})
     }, 1500)
     return () => {
       socket?.disconnect()
       socket = null
       window.clearInterval(poll)
     }
-  }, [room.code])
+  }, [room.code, applyRoom])
 
   async function act(action: Record<string, unknown>) {
+    const isRoll = action.type === 'roll'
+    if (actBusy.current && (room.game === 'ludo' || room.game === 'snakes-ladders')) return
+    actBusy.current = true
     setError('')
     unlockAudio()
+    const before = Number(match.rollSeq || 0)
+    const timeout = new Promise<never>((_, reject) => {
+      window.setTimeout(() => reject(new Error('Slow connection. Please try again.')), 12000)
+    })
     try {
-      const res = await api.roomAction(room.code, action)
-      setRoom(res.room)
+      const res = await Promise.race([api.roomAction(room.code, action), timeout])
+      applyRoom(res.room)
       const nextMatch = (res.room.payload.match || {}) as Match
-      if (res.room.game === 'ludo' && nextMatch.captured) playCutSound()
-      else play('join')
+      if (isRoll && Number(nextMatch.rollSeq || 0) === before) diceRoll.cancel()
+      if (res.room.game === 'ludo' && nextMatch.captured && !isRoll) playCutSound()
+      else if (!isRoll) play('join')
     } catch (err) {
+      if (isRoll) diceRoll.cancel()
       setError(err instanceof Error ? err.message : 'Move failed')
+      // Pull the latest state so the board matches the server after a rejected move.
+      void api.getRoom(room.code).then((res) => applyRoom(res.room)).catch(() => {})
+    } finally {
+      actBusy.current = false
     }
+  }
+
+  function rollDice() {
+    if (actBusy.current) return
+    diceRoll.begin()
+    void act({ type: 'roll' })
   }
 
   async function leave() {
@@ -325,7 +397,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
 
   const board = useMemo(() => {
     if (!playing && !finished) return null
-    return <PlayBoard room={room} match={match} myTurn={Boolean(myTurn)} userId={user?.id || ''} act={act} guess={guess} setGuess={setGuess} word={word} setWord={setWord} aim={aim} setAim={setAim} power={power} setPower={setPower} timing={timing} setTiming={setTiming} diceRoll={diceRoll} turnAlert={turnAlert} now={now} turnVoiceOff={turnVoiceOff} onMuteVoice={muteTurnVoice} muteLabel={t('turnOffVoice')} voiceOffLabel={t('voiceOff')} celebration={finished && room.game === 'ludo' ? {
+    return <PlayBoard room={room} match={match} myTurn={Boolean(myTurn)} userId={user?.id || ''} act={act} rollDice={rollDice} guess={guess} setGuess={setGuess} word={word} setWord={setWord} aim={aim} setAim={setAim} power={power} setPower={setPower} timing={timing} setTiming={setTiming} diceRoll={diceRoll} turnAlert={turnAlert} now={now} turnVoiceOff={turnVoiceOff} onMuteVoice={muteTurnVoice} muteLabel={t('turnOffVoice')} voiceOffLabel={t('voiceOff')} celebration={finished && room.game === 'ludo' ? {
       title: t('congrats'),
       detail: `${room.players.find((p) => p.userId === match.winnerId)?.displayName || 'Winner'} wins Ludo`,
       actionLabel: user?.id === room.hostId ? t('rematchSame') : undefined,
@@ -477,7 +549,11 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
         <button type="button" onClick={() => void leave()} className={`${ludoFit ? 'min-h-9 shrink-0 text-xs' : 'min-h-12 text-sm'} w-full rounded-[14px] bg-[#211e37] font-extrabold text-[#fff7e9]`}>
           {room.status === 'lobby' || room.status === 'closed' ? 'Leave room' : me?.lost || finished ? 'Back home' : 'Leave and lose'}
         </button>
-        {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-sm rounded-2xl bg-[#9f1239] px-4 py-3 text-center text-sm font-extrabold text-white shadow-[0_10px_28px_#211e3744]">
+            {error}
+          </p>
+        ) : null}
       </section>
     </GameShell>
   )
@@ -489,6 +565,7 @@ function PlayBoard({
   myTurn,
   userId,
   act,
+  rollDice,
   guess,
   setGuess,
   word,
@@ -513,6 +590,7 @@ function PlayBoard({
   myTurn: boolean
   userId: string
   act: (action: Record<string, unknown>) => Promise<void>
+  rollDice: () => void
   guess: string
   setGuess: (v: string) => void
   word: string
@@ -695,7 +773,7 @@ function PlayBoard({
             </div>
           </div>
           <p className="text-center text-xs font-bold text-[#594e60]">Ladders climb. Snakes slide. Land exactly on 100.</p>
-          <button type="button" disabled={disabled} onClick={() => void act({ type: 'roll' })} className="sticky bottom-2 z-10 min-h-12 w-full rounded-[14px] bg-[#15803D] text-sm font-extrabold text-white disabled:opacity-40 md:static">
+          <button type="button" disabled={disabled} onClick={() => rollDice()} className="sticky bottom-2 z-10 min-h-12 w-full rounded-[14px] bg-[#15803D] text-sm font-extrabold text-white disabled:opacity-40 md:static">
             {disabled ? 'Wait for your turn' : 'Roll dice'}
           </button>
         </div>
@@ -716,8 +794,8 @@ function PlayBoard({
       if (pos === -1) return dice === 6
       return pos + dice <= 57
     }
-    const rollLeft = dice == null && match.rollUntil ? Math.min(15, secondsLeft(Number(match.rollUntil), now)) : null
-    const canRoll = myTurn && dice == null && diceRoll.phase === 'idle' && room.status === 'playing' && (rollLeft == null || rollLeft > 0)
+    const rollLeft = match.rollUntil ? Math.min(15, secondsLeft(Number(match.rollUntil), now)) : null
+    const canRoll = myTurn && dice == null && diceRoll.phase !== 'rolling' && room.status === 'playing'
     const hint = room.status === 'finished'
       ? ''
       : !myTurn
@@ -743,11 +821,12 @@ function PlayBoard({
         dicePhase={diceRoll.phase}
         canRoll={canRoll}
         onRoll={() => {
-          if (canRoll) void act({ type: 'roll' })
+          if (canRoll) rollDice()
         }}
         hint={hint}
         alert={turnAlert}
         timer={room.status === 'finished' ? null : rollLeft}
+        timerLabel={dice != null ? 'to move' : 'to roll'}
         voiceOff={turnVoiceOff}
         muteLabel={muteLabel}
         voiceOffLabel={voiceOffLabel}

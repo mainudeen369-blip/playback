@@ -147,6 +147,46 @@ function move(state, userId, index) {
   check('both opponent coins on that square go home', state.tokens.green[0] === -1 && state.tokens.green[1] === -1, JSON.stringify(state.tokens.green))
 }
 
+{
+  const state = fresh()
+  applyEngine('ludo', state, 'red', { type: 'roll' })
+  check('a roll records the face and bumps rollSeq', state.rollSeq === 1 && state.lastDice >= 1 && state.lastDice <= 6, `${state.rollSeq} ${state.lastDice}`)
+  if (state.dice != null) {
+    check('picking time is armed after a roll with a legal move', Boolean(state.rollUntil), String(state.rollUntil))
+  }
+}
+
+{
+  const state = fresh()
+  state.tokens.red = [10, -1, -1, -1]
+  state.dice = 3
+  state.rollUntil = Date.now() - 5
+  const changed = tickEngine('ludo', state)
+  check(
+    'an unpicked move is played automatically when time is up',
+    changed && state.tokens.red[0] === 13 && state.turnId === 'green' && state.dice == null && /Time up/.test(state.message),
+    `${JSON.stringify(state.tokens.red)} ${state.turnId} ${state.message}`,
+  )
+}
+
+{
+  const state = fresh()
+  state.tokens.red = [10, 20, 30, 40]
+  state.dice = 6
+  state.rollUntil = Date.now() - 5
+  tickEngine('ludo', state)
+  check('time-up auto move picks the most advanced coin and a 6 keeps the turn', state.tokens.red[3] === 46 && state.turnId === 'red', JSON.stringify(state.tokens.red))
+}
+
+{
+  const state = fresh()
+  state.tokens.red = [-1, -1, -1, -1]
+  state.dice = 6
+  state.rollUntil = Date.now() - 5
+  tickEngine('ludo', state)
+  check('time-up auto move on a 6 leaves the yard', state.tokens.red[0] === 0 && state.turnId === 'red', JSON.stringify(state.tokens.red))
+}
+
 if (failures.length) {
   console.error(`\n${failures.length} failure(s)`)
   process.exit(1)

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import CuriosityBanner from '../../components/CuriosityBanner'
+import GameThumb, { THUMB_KINDS } from '../../components/GameThumb'
 import { CATALOG, gameIdByName, type CatalogGame, type HomeGameId } from '../../games/catalog'
 import { play, unlockAudio } from '../../lib/sound'
 
@@ -43,6 +44,7 @@ type Panel = { type: 'game'; game: Game } | { type: 'create' | 'join' | 'daily' 
 function GameArt({ kind }: { kind: string }) {
   const ink = '#0E1A38'
   const texture = useId()
+  if (THUMB_KINDS.includes(kind)) return <GameThumb kind={kind} />
   return <svg aria-hidden="true" className="h-full w-full" viewBox="0 0 160 160" preserveAspectRatio="xMidYMid slice" fill="none">
     <defs><pattern id={texture} width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".85" fill={ink} opacity=".22"/></pattern></defs>
     <circle cx="128" cy="25" r="38" fill={`url(#${texture})`}/>
@@ -247,6 +249,36 @@ function FeaturedSlider({ games, onOpen }: { games: Game[]; onOpen: (game: Game)
   )
 }
 
+const TAB_LABEL: Record<Tab, string> = { Home: 'Home', Games: 'Games', Friends: 'Multiplayer', Profile: 'Profile' }
+
+function MultiplayerGames({ onPlayOnline }: { onPlayOnline?: (id: HomeGameId) => void }) {
+  return (
+    <section aria-label="Multiplayer games" className="space-y-2">
+      <h2 className="font-display text-[23px] font-extrabold tracking-[-0.055em]">Play online</h2>
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
+        {CATALOG.map((game) => (
+          <button
+            key={game.id}
+            type="button"
+            onClick={() => { unlockAudio(); play('tap'); onPlayOnline?.(game.id) }}
+            className="card-invite group flex h-full min-w-0 flex-col gap-2 rounded-[18px] border border-[#E5D8C5] bg-white p-3 text-left shadow-sm transition-transform hover:-translate-y-0.5 hover:shadow-md"
+          >
+            <div className={`aspect-square w-full overflow-hidden rounded-[14px] ${game.tone}`}>
+              <GameArt kind={game.icon} />
+            </div>
+            <span className="block text-[15px] leading-tight font-extrabold tracking-tight">{game.name}</span>
+            <span className="block text-xs font-semibold text-[#4A5568]">{game.players} · online</span>
+            <span className={`mt-auto flex min-h-10 items-center justify-center gap-1.5 rounded-xl text-sm font-extrabold text-white ${game.play}`}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+              Play online
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 function SectionTitle({ title, action }: { title: string; action?: ReactNode }) {
   return <div className="flex min-h-9 items-center justify-between gap-2">
     <h2 className="font-display text-[23px] font-extrabold leading-tight tracking-[-0.055em]">{title}</h2>{action}
@@ -350,7 +382,7 @@ export default function App({
             <div className="relative flex flex-col items-start justify-center">
               <span className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#37334b] px-2 py-1 text-xs leading-none font-extrabold tracking-[0.09em] text-[#ffdc8c]"><Icon name="star" size={11}/>THE 90s ARE BACK</span>
               <h1 id="hero-title" className="font-display text-[28px] leading-[1.02] font-extrabold tracking-[-0.065em] drop-shadow-[0_2px_3px_#171b34]">Your childhood.<br/>Your games.<br/><span className="text-[#ffd27c]">Your friends.</span></h1>
-              <button type="button" onClick={() => { unlockAudio(); play('join'); multiplayer.current?.scrollIntoView({block: 'nearest'}); multiplayer.current?.focus({preventScroll: true}) }} className="hero-cta-glow mt-3.5 flex min-h-11 items-center gap-2 rounded-[11px] bg-[linear-gradient(90deg,#ffa66e,#ffd27c,#ffa66e)] px-2.5 text-sm font-extrabold tracking-[-0.045em] text-[#2b2033] shadow-[0_2px_0_#8a422e] transition-colors">Play with Friends <Icon name="right" size={16}/></button>
+              <button type="button" onClick={() => { unlockAudio(); play('join'); go('Friends') }} className="hero-cta-glow mt-3.5 flex min-h-11 items-center gap-2 rounded-[11px] bg-[linear-gradient(90deg,#ffa66e,#ffd27c,#ffa66e)] px-2.5 text-sm font-extrabold tracking-[-0.045em] text-[#2b2033] shadow-[0_2px_0_#8a422e] transition-colors">Play with Friends <Icon name="right" size={16}/></button>
             </div>
           </section>
 
@@ -373,6 +405,9 @@ export default function App({
             <h2 className="font-display text-[22px] font-extrabold tracking-[-0.055em]">Multiplayer</h2>
             <p className="mb-2.5 text-sm font-semibold text-muted">Round up the old gang.</p>
             <RoomActions onOpenFriends={onOpenFriends}/>
+            <button type="button" onClick={() => { unlockAudio(); play('tap'); go('Friends') }} className="mt-2.5 flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-[linear-gradient(90deg,#ffa66e,#ffd27c,#ffa66e)] text-sm font-extrabold text-[#2b2033] shadow-[0_2px_0_#8a422e]">
+              All multiplayer games <Icon name="right" size={16}/>
+            </button>
           </section>
 
           <section aria-label="Daily Challenge">
@@ -383,24 +418,20 @@ export default function App({
           </section>
         </div> : <div className="space-y-4 px-4 py-4 md:px-8 md:py-6">
           {sessionBar ? <div>{sessionBar}</div> : null}
-          <header><p className="text-sm font-extrabold tracking-[0.12em] text-[#913a22]">PLAYBACK</p><h1 className="font-display text-4xl font-extrabold tracking-[-0.07em]">{tab}</h1></header>
+          <header><p className="text-sm font-extrabold tracking-[0.12em] text-[#913a22]">PLAYBACK</p><h1 className="font-display text-4xl font-extrabold tracking-[-0.07em]">{TAB_LABEL[tab]}</h1></header>
           {tab === 'Games' && <>
             <div aria-label="Filter games" className="flex flex-wrap gap-2">{['All', ...categories.map(category => category.name)].map(name => <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)} className={`min-h-11 rounded-full border border-ink px-3 text-sm font-extrabold ${filter === name ? 'bg-ink text-cream' : 'bg-[#fff9ee]'}`}>{name}</button>)}</div>
             <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-4 lg:grid-cols-4">{games.filter(game => filter === 'All' || game.category === filter).map(game => <GameCard key={game.name} game={game} onClick={() => open({type: 'game', game})}/>)}</div>
           </>}
           {tab === 'Friends' && (
-            <section className="space-y-3 rounded-[20px] bg-[#f5ead8] p-4">
-              <h2 className="font-display text-2xl font-extrabold tracking-tight">Round up the old gang</h2>
-              <p className="text-sm text-muted">Create a room for any game, share the code, and play online with up to 6 friends.</p>
-              <RoomActions onOpenFriends={onOpenFriends} />
-              <button
-                type="button"
-                onClick={() => onOpenFriends?.('menu')}
-                className="min-h-11 w-full rounded-xl bg-ink text-sm font-extrabold text-cream"
-              >
-                Open friends lobby
-              </button>
-            </section>
+            <>
+              <section className="space-y-3 rounded-[20px] bg-[#f5ead8] p-4">
+                <h2 className="font-display text-2xl font-extrabold tracking-tight">Round up the old gang</h2>
+                <p className="text-sm text-muted">Pick any game below to play online, or create a room, share the code, and play with up to 6 friends.</p>
+                <RoomActions onOpenFriends={onOpenFriends} />
+              </section>
+              <MultiplayerGames onPlayOnline={onPlayOnline} />
+            </>
           )}
           {tab === 'Profile' && <section className="space-y-3 rounded-[20px] bg-[#f5ead8] p-4"><Avatar large/><h2 className="font-display text-2xl font-extrabold">Guest Player</h2><p className="text-sm text-muted">You’re playing in preview mode. Your activity is available for this session only.</p><div className="rounded-xl bg-cream p-3 text-sm font-extrabold">Daily Challenge: {done ? 'Complete' : 'Not yet complete'}</div></section>}
         </div>}
@@ -408,8 +439,8 @@ export default function App({
 
       <footer className="z-10 shrink-0 border-t border-[#e9ddcb] bg-[#fff9ef] px-3 pt-1 shadow-[0_-5px_20px_#392b2210] md:px-8">
         <nav aria-label="Main navigation" className="grid grid-cols-4 gap-1 md:mx-auto md:max-w-xl">
-          {(['Home', 'Games', 'Friends', 'Profile'] as const).map(item => <button type="button" key={item} aria-current={tab === item ? 'page' : undefined} onClick={() => go(item)} className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl text-sm leading-tight font-extrabold ${tab === item ? 'text-[#85371f]' : 'text-[#50495c]'}`}>
-            <span className={`grid h-6 w-11 place-items-center rounded-full ${tab === item ? 'bg-[#ffddc3]' : ''}`}><Icon name={item.toLowerCase()} size={18}/></span>{item}
+          {(['Home', 'Games', 'Friends', 'Profile'] as const).map(item => <button type="button" key={item} aria-current={tab === item ? 'page' : undefined} onClick={() => { unlockAudio(); play('tap'); go(item) }} className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl text-[13px] leading-tight font-extrabold ${tab === item ? 'text-[#85371f]' : 'text-[#50495c]'}`}>
+            <span className={`grid h-6 w-11 place-items-center rounded-full ${tab === item ? 'bg-[#ffddc3]' : ''}`}><Icon name={item.toLowerCase()} size={18}/></span>{TAB_LABEL[item]}
           </button>)}
         </nav>
         <div aria-hidden="true" className="mx-auto my-[5px] h-1 w-[104px] rounded-full bg-ink md:hidden"/>

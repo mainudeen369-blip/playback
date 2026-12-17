@@ -434,7 +434,8 @@ export default function LudoCanvas({
         d: Math.hypot(item.point[0] - r, item.point[1] - c),
       }))
       .sort((a, b) => a.d - b.d)[0]
-    if (near && near.d < 0.85) onPick(near.index)
+    // Generous radius so a finger tap on a small phone board still counts.
+    if (near && near.d < 1.6) onPick(near.index)
   }
 
   return (

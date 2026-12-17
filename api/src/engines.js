@@ -26,6 +26,59 @@ function armLudoRoll(state) {
   state.rollUntil = Date.now() + LUDO_ROLL_MS
 }
 
+function ludoLegalIndexes(state, userId) {
+  return (state.tokens?.[userId] || []).map((pos, i) => (ludoCanMove(pos, state.dice) ? i : -1)).filter((i) => i >= 0)
+}
+
+function ludoBestIndex(state, userId) {
+  const options = ludoLegalIndexes(state, userId)
+  const out = options.find((i) => state.tokens[userId][i] === -1)
+  if (out != null) return out
+  return [...options].sort((a, b) => state.tokens[userId][b] - state.tokens[userId][a])[0]
+}
+
+function ludoDoMove(state, userId, index, prefix) {
+  const tokens = state.tokens[userId]
+  if (tokens[index] === -1) tokens[index] = 0
+  else tokens[index] += state.dice
+  const playerIndex = state.order.indexOf(userId)
+  const abs = ludoAbs(playerIndex, tokens[index])
+  const cutNames = []
+  if (abs != null && !SAFE_ABS.has(abs)) {
+    state.order.forEach((otherId, otherIndex) => {
+      if (otherId === userId) return
+      let hit = false
+      state.tokens[otherId] = state.tokens[otherId].map((pos) => {
+        if (ludoAbs(otherIndex, pos) === abs) {
+          hit = true
+          return -1
+        }
+        return pos
+      })
+      if (hit) cutNames.push(state.names[otherId] || 'Player')
+    })
+  }
+  const cutText = cutNames.length ? ` Cut ${cutNames.join(' and ')}. Coin sent home.` : ''
+  const won = tokens.every((pos) => pos === 57)
+  const extra = state.dice === 6
+  state.dice = null
+  state.captured = cutNames.length > 0
+  if (won) {
+    state.over = true
+    state.winnerId = userId
+    state.rollUntil = null
+    state.message = `${prefix}${state.names[userId]} brought every token home.${cutText}`
+  } else if (!extra) {
+    state.sixes = 0
+    state.turnId = nextAlive(state, userId)
+    state.message = `${prefix}Next player.${cutText}`
+    armLudoRoll(state)
+  } else {
+    state.message = `${prefix}Six. Roll again.${cutText}`
+    armLudoRoll(state)
+  }
+}
+
 function skipLudoRoll(state) {
   const who = state.turnId
   state.dice = null
@@ -602,6 +655,7 @@ export function applyEngine(game, state, userId, action = {}) {
     if (type !== 'roll') return { error: 'Roll the die' }
     const roll = 1 + Math.floor(Math.random() * 6)
     state.lastRoll = roll
+    state.rollSeq = (state.rollSeq || 0) + 1
     let next = state.pos[userId] + roll
     if (next > 100) {
       state.message = `Rolled ${roll}. Need exact 100.`
@@ -630,6 +684,9 @@ export function applyEngine(game, state, userId, action = {}) {
       }
       const dice = 1 + Math.floor(Math.random() * 6)
       state.dice = dice
+      state.lastDice = dice
+      state.rollSeq = (state.rollSeq || 0) + 1
+      state.captured = false
       state.sixes = dice === 6 ? state.sixes + 1 : 0
       const can = state.tokens[userId].some((pos) => ludoCanMove(pos, dice))
       if (state.sixes >= 3 || !can) {
@@ -639,7 +696,7 @@ export function applyEngine(game, state, userId, action = {}) {
         state.turnId = nextAlive(state, userId)
         armLudoRoll(state)
       } else {
-        state.rollUntil = null
+        armLudoRoll(state)
         state.message = `Rolled ${dice}. Pick a token.`
       }
       return { state }
@@ -648,45 +705,10 @@ export function applyEngine(game, state, userId, action = {}) {
     if (state.dice == null) return { error: 'Roll first' }
     const index = Number(action.index)
     const tokens = state.tokens[userId]
-    if (!tokens || index < 0 || index > 3 || !ludoCanMove(tokens[index], state.dice)) return { error: 'That token cannot move' }
-    if (tokens[index] === -1) tokens[index] = 0
-    else tokens[index] += state.dice
-    const playerIndex = state.order.indexOf(userId)
-    const abs = ludoAbs(playerIndex, tokens[index])
-    const cutNames = []
-    if (abs != null && !SAFE_ABS.has(abs)) {
-      state.order.forEach((otherId, otherIndex) => {
-        if (otherId === userId) return
-        let hit = false
-        state.tokens[otherId] = state.tokens[otherId].map((pos) => {
-          if (ludoAbs(otherIndex, pos) === abs) {
-            hit = true
-            return -1
-          }
-          return pos
-        })
-        if (hit) cutNames.push(state.names[otherId] || 'Player')
-      })
+    if (!Number.isInteger(index) || !tokens || index < 0 || index > 3 || !ludoCanMove(tokens[index], state.dice)) {
+      return { error: 'That token cannot move' }
     }
-    const cutText = cutNames.length ? ` Cut ${cutNames.join(' and ')}. Coin sent home.` : ''
-    const won = tokens.every((pos) => pos === 57)
-    const extra = state.dice === 6
-    state.dice = null
-    state.captured = cutNames.length > 0
-    if (won) {
-      state.over = true
-      state.winnerId = userId
-      state.rollUntil = null
-      state.message = `${state.names[userId]} brought every token home.${cutText}`
-    } else if (!extra) {
-      state.sixes = 0
-      state.turnId = nextAlive(state, userId)
-      state.message = `Next player.${cutText}`
-      armLudoRoll(state)
-    } else {
-      state.message = `Six. Roll again.${cutText}`
-      armLudoRoll(state)
-    }
+    ludoDoMove(state, userId, index, '')
     return { state }
   }
 
@@ -883,13 +905,23 @@ export function tickEngine(game, state) {
     advanceCharades(state, false)
     return true
   }
-  if (game === 'ludo' && state.dice == null) {
+  if (game === 'ludo') {
     if (!state.rollUntil) {
       armLudoRoll(state)
       return true
     }
     if (Date.now() >= state.rollUntil) {
-      skipLudoRoll(state)
+      if (state.dice == null) {
+        skipLudoRoll(state)
+        return true
+      }
+      const index = ludoBestIndex(state, state.turnId)
+      if (index == null) {
+        state.dice = null
+        skipLudoRoll(state)
+        return true
+      }
+      ludoDoMove(state, state.turnId, index, 'Time up. ')
       return true
     }
   }
