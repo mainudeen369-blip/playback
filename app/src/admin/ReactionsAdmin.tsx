@@ -69,6 +69,21 @@ export default function ReactionsAdmin() {
     }
   }
 
+  async function move(id: string, lang: string) {
+    setError('')
+    setNote('')
+    try {
+      await api.moveReaction(id, lang)
+      invalidateReactions()
+      await reload()
+      const pack = packs.find((p) => p.lang === lang)
+      setPackLang(lang)
+      setNote(`Moved to ${pack?.actor || lang}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Move failed')
+    }
+  }
+
   return (
     <section className="mt-6">
       <h2 className="font-display text-lg font-extrabold">Comedy reactions — one clip per move</h2>
@@ -116,7 +131,7 @@ export default function ReactionsAdmin() {
                     </div>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {list.map((clip) => (
-                        <div key={clip.id} className="relative">
+                        <div key={clip.id} className="relative w-[4.5rem]">
                           {clip.mime.startsWith('video/') ? (
                             <video src={mediaUrl(clip.url)} muted className="h-16 w-16 rounded-xl object-cover" />
                           ) : (
@@ -130,6 +145,18 @@ export default function ReactionsAdmin() {
                           >
                             ×
                           </button>
+                          <select
+                            value={clip.lang || packLang}
+                            aria-label="Move clip to language"
+                            onChange={(e) => void move(clip.id, e.target.value)}
+                            className="mt-1 w-full rounded-md border border-[#cbb896] bg-white px-1 py-0.5 text-[10px] font-extrabold"
+                          >
+                            {packs.map((pack) => (
+                              <option key={pack.lang} value={pack.lang}>
+                                {pack.lang.toUpperCase()}
+                              </option>
+                            ))}
+                          </select>
                         </div>
                       ))}
                       <label className="flex h-16 w-16 cursor-pointer items-center justify-center rounded-xl border border-dashed border-[#cbb896] text-[11px] font-extrabold text-[#7c2d12]">

@@ -226,6 +226,18 @@ export function addReactionClip({ lang, action, mime, buffer, originalName }) {
   return { clip: publicClip(row) }
 }
 
+export function moveReactionClip(id, lang) {
+  if (!REACTION_PACKS.some((pack) => pack.lang === lang)) return { error: 'Unknown language' }
+  const row = rows().find((item) => item.id === id)
+  if (!row) return { error: 'Not found' }
+  if (row.lang === lang) return { clip: publicClip(row) }
+  const existing = listReactionClips(lang, row.action)
+  if (existing.length >= MAX_PER_SLOT) return { error: `Max ${MAX_PER_SLOT} clips per action` }
+  row.lang = lang
+  db.save()
+  return { clip: publicClip(row) }
+}
+
 export function removeReactionClip(id) {
   const list = rows()
   const idx = list.findIndex((row) => row.id === id)

@@ -17,6 +17,7 @@ import { findUser, getAllSettings, getSetting, getUserById, listUsers, setSettin
 import {
   addReactionClip,
   listReactionClips,
+  moveReactionClip,
   publicReactionPack,
   reactionCatalog,
   reactionFile,
@@ -293,6 +294,12 @@ app.post(
     res.json(result)
   },
 )
+
+app.patch('/api/admin/reactions/:id', requireUser, requireAdmin, (req, res) => {
+  const result = moveReactionClip(req.params.id, String(req.body?.lang || ''))
+  if (result.error) return res.status(result.error === 'Not found' ? 404 : 400).json(result)
+  res.json(result)
+})
 
 app.delete('/api/admin/reactions/:id', requireUser, requireAdmin, (req, res) => {
   const result = removeReactionClip(req.params.id)

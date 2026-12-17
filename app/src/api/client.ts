@@ -220,4 +220,9 @@ export const api = {
   },
   deleteReaction: (id: string) =>
     request<{ ok: boolean }>(`/api/admin/reactions/${id}`, { method: 'DELETE' }),
+  moveReaction: (id: string, lang: string) =>
+    request<{ clip: ReactionClip }>(`/api/admin/reactions/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ lang }),
+    }),
 }
