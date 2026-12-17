@@ -70,7 +70,7 @@ app.get('/', (_req, res) => {
   })
 })
 
-app.get('/health', (_req, res) => res.json({ ok: true }))
+app.get('/health', (_req, res) => res.json({ ok: true, adminReady: true }))
 
 app.get('/api/settings/public', (_req, res) => {
   res.json({
