@@ -8,14 +8,15 @@ import { isTurnVoiceOff, play, setTurnVoiceOff, speak, stopSpeech, unlockAudio }
 import { CATALOG } from './catalog'
 import GameShell from './GameShell'
 import PlayerReactPanel, { type LiveReact } from '../components/PlayerReact'
-import ReactionBurst from '../components/ReactionBurst'
 import WinnerCelebration from '../components/WinnerCelebration'
 import type { ReactionFx } from '../reactions/types'
 import LudoTable from './ludo/LudoTable'
 import useShownLudoTokens from './ludo/useShownLudoTokens'
 import { MATCH_MAX_PLAYERS, minPlayersFor } from './matchLimits'
 import Dice, { useDiceRoll } from './shared/Dice'
-import SnakesCanvas from './snakesLadders/SnakesCanvas'
+import SnakesTable from './snakesLadders/SnakesTable'
+import { WALK_DELAY_MS } from './snakesLadders/path'
+import useShownSnakes from './snakesLadders/useShownSnakes'
 
 type Match = Record<string, unknown>
 
@@ -90,11 +91,28 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
   const myTurn = playing && match.turnId === user?.id && !me?.lost
   const boardFocus = (playing || finished) && (room.game === 'ludo' || room.game === 'snakes-ladders')
   const ludoFit = (playing || finished) && room.game === 'ludo'
+  const snakesFit = (playing || finished) && room.game === 'snakes-ladders'
+  const boardFit = ludoFit || snakesFit
+  const [snakesWalkAt, setSnakesWalkAt] = useState(0)
+  const snakesLandSeq = useRef<number | null>(null)
+  const lastTurnId = useRef<string | null>(null)
+  const lastRollerId = useRef<string | null>(null)
+  const seenRollSeq = useRef<number | null>(null)
   const enoughToStart = room.players.length >= minPlayers
   const turnName = room.players.find((p) => p.userId === match.turnId)?.displayName
 
   // Every server roll bumps rollSeq, so the dice animates once per roll, even when the same number repeats.
   const rollSeq = Number(match.rollSeq || 0)
+  if (seenRollSeq.current == null) seenRollSeq.current = rollSeq
+  else if (rollSeq !== seenRollSeq.current) {
+    lastRollerId.current = lastTurnId.current || String(match.turnId || '')
+    seenRollSeq.current = rollSeq
+  }
+  lastTurnId.current = String(match.turnId || '')
+  const rollerName = room.players.find((p) => p.userId === lastRollerId.current)?.displayName || turnName
+  const snakesCanWalk =
+    room.game !== 'snakes-ladders' ||
+    ((lastSeq.current == null || rollSeq === lastSeq.current) && diceRoll.phase === 'idle' && now >= snakesWalkAt)
   const rolledFace = room.game === 'ludo' ? Number(match.lastDice) : Number(match.lastRoll)
   useEffect(() => {
     if (room.game !== 'ludo' && room.game !== 'snakes-ladders') return
@@ -112,6 +130,25 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
     diceRoll.landOn(rolledFace)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room.game, rollSeq, rolledFace])
+
+  useEffect(() => {
+    if (room.game !== 'snakes-ladders') {
+      snakesLandSeq.current = null
+      setSnakesWalkAt(0)
+      return
+    }
+    if (diceRoll.phase !== 'idle') {
+      setSnakesWalkAt(Number.POSITIVE_INFINITY)
+      return
+    }
+    if (snakesLandSeq.current == null) {
+      snakesLandSeq.current = rollSeq
+      setSnakesWalkAt(0)
+      return
+    }
+    if (snakesLandSeq.current !== rollSeq) snakesLandSeq.current = rollSeq
+    setSnakesWalkAt((prev) => (prev === Number.POSITIVE_INFINITY ? Date.now() + WALK_DELAY_MS : prev))
+  }, [room.game, diceRoll.phase, rollSeq])
 
   useEffect(() => {
     const tick = window.setInterval(() => setNow(Date.now() + skew.current), 250)
@@ -235,11 +272,17 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
       const res = await Promise.race([api.roomAction(room.code, action), timeout])
       applyRoom(res.room)
       const nextMatch = (res.room.payload.match || {}) as Match
-      if (isRoll && Number(nextMatch.rollSeq || 0) === before) diceRoll.cancel()
+      if (isRoll && Number(nextMatch.rollSeq || 0) === before) {
+        diceRoll.cancel()
+        setSnakesWalkAt(0)
+      }
       if (res.room.game === 'ludo' && nextMatch.captured && !isRoll) playCutSound()
       else if (!isRoll) play('join')
     } catch (err) {
-      if (isRoll) diceRoll.cancel()
+      if (isRoll) {
+        diceRoll.cancel()
+        setSnakesWalkAt(0)
+      }
       setError(err instanceof Error ? err.message : 'Move failed')
       // Pull the latest state so the board matches the server after a rejected move.
       void api.getRoom(room.code).then((res) => applyRoom(res.room)).catch(() => {})
@@ -414,20 +457,20 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
 
   const board = useMemo(() => {
     if (!playing && !finished) return null
-    return <PlayBoard room={room} match={match} myTurn={Boolean(myTurn)} userId={user?.id || ''} act={act} rollDice={rollDice} guess={guess} setGuess={setGuess} word={word} setWord={setWord} aim={aim} setAim={setAim} power={power} setPower={setPower} timing={timing} setTiming={setTiming} diceRoll={diceRoll} turnAlert={turnAlert} now={now} turnVoiceOff={turnVoiceOff} onMuteVoice={muteTurnVoice} muteLabel={t('turnOffVoice')} voiceOffLabel={t('voiceOff')} celebration={finished && room.game === 'ludo' ? {
+    return <PlayBoard room={room} match={match} myTurn={Boolean(myTurn)} userId={user?.id || ''} act={act} rollDice={rollDice} guess={guess} setGuess={setGuess} word={word} setWord={setWord} aim={aim} setAim={setAim} power={power} setPower={setPower} timing={timing} setTiming={setTiming} diceRoll={diceRoll} turnAlert={turnAlert} now={now} turnVoiceOff={turnVoiceOff} onMuteVoice={muteTurnVoice} muteLabel={t('turnOffVoice')} voiceOffLabel={t('voiceOff')} snakesCanWalk={snakesCanWalk} rollerName={rollerName} celebration={finished && (room.game === 'ludo' || room.game === 'snakes-ladders') ? {
       title: t('congrats'),
-      detail: `${room.players.find((p) => p.userId === match.winnerId)?.displayName || 'Winner'} wins Ludo`,
+      detail: `${room.players.find((p) => p.userId === match.winnerId)?.displayName || 'Winner'} wins ${gameName(room.game)}`,
       actionLabel: user?.id === room.hostId ? t('rematchSame') : undefined,
       onAction: user?.id === room.hostId ? () => void rematch() : undefined,
       waiting: user?.id === room.hostId ? undefined : t('waitingRematch'),
     } : null} />
-  }, [playing, finished, room, match, myTurn, user?.id, guess, word, aim, power, timing, diceRoll, turnAlert, now, turnVoiceOff, t])
+  }, [playing, finished, room, match, myTurn, user?.id, guess, word, aim, power, timing, diceRoll, turnAlert, now, turnVoiceOff, t, snakesCanWalk, rollerName])
 
   return (
-    <GameShell title={title} onExit={() => void leave()} points={user?.points} gameId={room.game} clockOn={playing} finished={finished} score={Number((match.scores as Record<string, number> | undefined)?.[user?.id || ''] || 0)} focus={boardFocus} fit={ludoFit} reactOn={false}>
-      <section className={`${ludoFit ? 'flex min-h-0 flex-1 flex-col gap-1.5' : `pt-2 ${boardFocus ? 'space-y-3' : 'space-y-4'}`}`}>
+    <GameShell title={title} onExit={() => void leave()} points={user?.points} gameId={room.game} clockOn={playing} finished={finished} score={Number((match.scores as Record<string, number> | undefined)?.[user?.id || ''] || 0)} focus={boardFocus} fit={boardFit} reactOn={false}>
+      <section className={`${boardFit ? 'flex min-h-0 flex-1 flex-col gap-1.5' : `pt-2 ${boardFocus ? 'space-y-3' : 'space-y-4'}`}`}>
         {boardFocus ? (
-          <div className="flex items-center justify-between gap-2 rounded-[14px] bg-[#211e37] px-3 py-2 text-[#fff7e8]">
+          <div className={`flex items-center justify-between gap-2 rounded-[14px] bg-[#211e37] px-3 text-[#fff7e8] ${boardFit ? 'py-1.5' : 'py-2'}`}>
             <div>
               <p className="text-[10px] font-bold tracking-[0.14em] text-[#ffd27c] uppercase">{title} · online</p>
               <p className="font-display text-xl font-extrabold tracking-[0.18em]">{room.code}</p>
@@ -471,7 +514,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
             <p className="mt-1 text-xs font-semibold text-[#594e60]">Share the code {room.code}. Friends can join until the host starts. Up to {maxPlayers} players.</p>
           </div>
         ) : playing ? (
-          <p className={`rounded-[16px] bg-[#fff3d1] px-3 text-center font-extrabold text-[#9A5B00] ${ludoFit ? 'py-1.5 text-xs' : 'py-2 text-sm'}`}>
+          <p className={`rounded-[16px] bg-[#fff3d1] px-3 text-center font-extrabold text-[#9A5B00] ${boardFit ? 'py-1.5 text-xs' : 'py-2 text-sm'}`}>
             {room.game === 'ludo'
               ? diceRoll.phase !== 'idle'
                 ? `${myTurn ? user?.displayName || 'You' : turnName || 'Next player'} is rolling the dice.`
@@ -480,14 +523,22 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
                   : myTurn
                     ? `${user?.displayName || 'You'}, your turn. Roll the dice.`
                     : `${turnName || 'Next player'} is playing.`
-              : myTurn
-                ? `${user?.displayName || 'You'}, your turn.`
-                : `${turnName || 'Next player'} is playing.`}{' '}
+              : room.game === 'snakes-ladders'
+                ? diceRoll.phase !== 'idle'
+                  ? `${rollerName || 'Next player'} is rolling the dice.`
+                  : now < snakesWalkAt
+                    ? `${rollerName || 'Next player'} rolled ${Number(match.lastRoll) || ''}. Watch the coin.`
+                    : myTurn
+                      ? `${user?.displayName || 'You'}, your turn. Tap the dice.`
+                      : `${turnName || 'Next player'} is playing.`
+                : myTurn
+                  ? `${user?.displayName || 'You'}, your turn.`
+                  : `${turnName || 'Next player'} is playing.`}{' '}
             {String(match.message || '')}
           </p>
         ) : null}
 
-        {ludoFit && gracePlayers.length ? (
+        {boardFit && gracePlayers.length ? (
           <p className="shrink-0 text-center text-[11px] font-extrabold text-[#9f1239]">
             {gracePlayers[0].displayName} disconnected. {secondsLeft(gracePlayers[0].graceUntil, now)}s left.
           </p>
@@ -511,15 +562,15 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
         ) : null}
 
         {playing || finished ? (
-          <div className={`${ludoFit ? 'flex min-h-0 flex-1 flex-col' : `space-y-3 ${boardFocus ? '' : 'rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] p-4'}`}`}>
-            {boardFocus || ludoFit ? null : <p className="text-sm font-extrabold">{String(match.message || (finished ? 'Match over' : 'Your move'))}</p>}
+          <div className={`${boardFit ? 'flex min-h-0 flex-1 flex-col' : `space-y-3 ${boardFocus ? '' : 'rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] p-4'}`}`}>
+            {boardFocus || boardFit ? null : <p className="text-sm font-extrabold">{String(match.message || (finished ? 'Match over' : 'Your move'))}</p>}
             {board}
             <PlayerReactPanel
               reacts={(room.payload.reacts || []) as LiveReact[]}
               onReact={(payload) => void sendReact(payload)}
               disabled={Boolean(me?.lost)}
             />
-            {finished && room.game !== 'ludo' ? (
+            {finished && room.game !== 'ludo' && !snakesFit ? (
               <WinnerCelebration
                 title={t('congrats')}
                 detail={`${room.players.find((p) => p.userId === match.winnerId)?.displayName || 'Winner'} wins ${title}`}
@@ -531,7 +582,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
           </div>
         ) : null}
 
-        {ludoFit ? null : (
+        {boardFit ? null : (
         <ul className={`grid gap-2 ${boardFocus ? 'grid-cols-2 md:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}>
           {room.players.map((p) => (
             <li key={p.userId} className={`rounded-xl border px-3 py-2 text-sm font-bold ${playing && p.userId === match.turnId ? 'border-[#f59e0b] bg-[#fff7e0]' : 'border-[#d7c4a4] bg-white'}`}>
@@ -547,7 +598,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
         </ul>
         )}
 
-        {gracePlayers.length && !ludoFit ? (
+        {gracePlayers.length && !boardFit ? (
           <div className="rounded-[16px] border border-[#f2b4ad] bg-[#ffe8e5] p-3 text-sm font-extrabold text-[#9f1239]" role="status">
             {gracePlayers.map((p) => (
               <p key={p.userId}>{p.displayName} disconnected. {secondsLeft(p.graceUntil, now)}s left to return, or they lose.</p>
@@ -570,7 +621,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
           </div>
         ) : null}
 
-        {canSwitchRoom && room.status !== 'lobby' && !ludoFit ? (
+        {canSwitchRoom && room.status !== 'lobby' && !boardFit ? (
           <div className="space-y-2">
             <button type="button" onClick={() => setShowJoin((v) => !v)} className="min-h-11 w-full rounded-[14px] border border-[#cbb896] bg-white text-sm font-extrabold text-[#211e37]">
               {showJoin ? 'Hide join options' : 'Join a different room'}
@@ -579,7 +630,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
           </div>
         ) : null}
 
-        <button type="button" onClick={() => void leave()} className={`${ludoFit ? 'min-h-9 shrink-0 text-xs' : 'min-h-12 text-sm'} w-full rounded-[14px] bg-[#211e37] font-extrabold text-[#fff7e9]`}>
+        <button type="button" onClick={() => void leave()} className={`${boardFit ? 'min-h-9 shrink-0 text-xs' : 'min-h-12 text-sm'} w-full rounded-[14px] bg-[#211e37] font-extrabold text-[#fff7e9]`}>
           {room.status === 'lobby' || room.status === 'closed' ? 'Leave room' : me?.lost || finished ? 'Back home' : 'Leave and lose'}
         </button>
         {error ? (
@@ -617,6 +668,8 @@ function PlayBoard({
   muteLabel,
   voiceOffLabel,
   celebration = null,
+  snakesCanWalk = true,
+  rollerName = '',
 }: {
   room: Room
   match: Match
@@ -648,6 +701,8 @@ function PlayBoard({
     onAction?: () => void
     waiting?: string
   } | null
+  snakesCanWalk?: boolean
+  rollerName?: string
 }) {
   const game = room.game
   const disabled = !myTurn || room.status !== 'playing'
@@ -656,6 +711,8 @@ function PlayBoard({
     (((match.tokens || {}) as Record<string, number[]>)[p.userId] || [-1, -1, -1, -1]).map((pos) => ({ pos })),
   )
   const ludoShown = useShownLudoTokens(ludoTarget, `${room.code}-${room.status}`)
+  const snakesTarget = room.players.map((p) => Number(((match.pos || {}) as Record<string, number>)[p.userId] ?? 0))
+  const snakesShown = useShownSnakes(snakesTarget, `${room.code}-${room.status}`, snakesCanWalk)
 
   if (game === 'finger-cricket') {
     const batter = match.batterId === userId
@@ -792,30 +849,57 @@ function PlayBoard({
 
   if (game === 'snakes-ladders') {
     const pos = (match.pos || {}) as Record<string, number>
-    const positions = room.players.map((p) => Number(pos[p.userId] ?? 0))
+    const turnName = names[String(match.turnId)] || 'Next player'
+    const selfName = names[userId] || 'You'
+    const walking = snakesShown.join(',') !== snakesTarget.join(',')
+    const canRoll = myTurn && room.status === 'playing' && diceRoll.phase === 'idle' && snakesCanWalk && !walking
+    const lastRoll = Number(match.lastRoll)
+    const mover = rollerName || turnName
+    const watching = !snakesCanWalk && lastRoll >= 1
+    const hint =
+      room.status === 'finished'
+        ? `${room.players.find((p) => p.userId === match.winnerId)?.displayName || 'Winner'} reached 100.`
+        : diceRoll.phase !== 'idle'
+          ? `${mover} is rolling`
+          : watching
+            ? `${mover} rolled ${lastRoll}. Watch the coin.`
+            : walking
+              ? `${mover} is walking`
+              : canRoll
+                ? `${selfName}, tap the dice to roll.`
+                : `${turnName} is playing`
+    const alert =
+      room.status === 'finished'
+        ? ''
+        : diceRoll.phase !== 'idle'
+          ? `${mover} is rolling the dice`
+          : watching
+            ? `${mover} rolled ${lastRoll}`
+            : walking
+              ? `${mover} is walking`
+              : canRoll
+                ? `${selfName}, your turn. Tap the dice.`
+                : `${turnName} is playing`
     return (
-      <div className="space-y-3 md:grid md:grid-cols-[minmax(0,1fr)_250px] md:items-start md:gap-5 md:space-y-0">
-        <SnakesCanvas positions={positions} roomy />
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3 md:block md:space-y-3">
-            <div className="min-w-0 flex-1 space-y-1">
-              {room.players.map((p) => (
-                <p key={p.userId} className={`truncate rounded-xl px-3 py-1.5 text-sm font-extrabold ${match.turnId === p.userId ? 'bg-[#fff3d1] text-[#9A5B00]' : 'bg-white'}`}>
-                  {p.displayName}: square {pos[p.userId] ?? 0}
-                </p>
-              ))}
-            </div>
-            <div className="flex shrink-0 flex-col items-center justify-center gap-1 [perspective:520px]">
-              <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
-              <ReactionBurst fx={(match.fx as ReactionFx | undefined) || null} anchor="tray" board="snakes" playerIds={room.players.map((p) => p.userId)} />
-            </div>
-          </div>
-          <p className="text-center text-xs font-bold text-[#594e60]">Ladders climb. Snakes slide. Land exactly on 100.</p>
-          <button type="button" disabled={disabled} onClick={() => rollDice()} className="sticky bottom-2 z-10 min-h-12 w-full rounded-[14px] bg-[#15803D] text-sm font-extrabold text-white disabled:opacity-40 md:static">
-            {disabled ? 'Wait for your turn' : 'Roll dice'}
-          </button>
-        </div>
-      </div>
+      <SnakesTable
+        seats={room.players.map((p, index) => ({
+          name: p.displayName,
+          square: snakesShown[index] ?? Number(pos[p.userId] ?? 0),
+          active: match.turnId === p.userId,
+        }))}
+        positions={snakesShown}
+        diceFace={diceRoll.face}
+        dicePhase={diceRoll.phase}
+        canRoll={canRoll}
+        onRoll={() => {
+          if (canRoll) rollDice()
+        }}
+        hint={hint}
+        alert={alert || turnAlert}
+        fx={(match.fx as ReactionFx | undefined) || null}
+        playerIds={room.players.map((p) => p.userId)}
+        celebration={celebration}
+      />
     )
   }
 

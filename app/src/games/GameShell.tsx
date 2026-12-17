@@ -74,7 +74,7 @@ export default function GameShell({
   }, [finished, gameId, round, score, better, seconds, user?.displayName])
 
   const reactPanel = showReact ? (
-    <div className="mt-3">
+    <div className={fit ? 'mt-1' : 'mt-3'}>
       <PlayerReactPanel reacts={localReact.reacts} onReact={localReact.onReact} />
     </div>
   ) : null

@@ -17,6 +17,22 @@ export const JUMPS: Record<number, number> = {
   99: 78,
 }
 
+export const WALK_DELAY_MS = 1000
+
+export function snakesStepPath(from: number, to: number): number[] {
+  if (from === to) return []
+  const landing = Object.entries(JUMPS).find(([head, dest]) => dest === to && Number(head) > from && Number(head) <= from + 6)
+  const walkTo = landing ? Number(landing[0]) : to > from ? to : to
+  const steps: number[] = []
+  if (walkTo > from) {
+    for (let n = from + 1; n <= walkTo; n += 1) steps.push(n)
+    if (landing && walkTo !== to) steps.push(to)
+    return steps
+  }
+  steps.push(to)
+  return steps
+}
+
 export function cellAt(n: number) {
   const i = n - 1
   const rowFromBottom = Math.floor(i / 10)

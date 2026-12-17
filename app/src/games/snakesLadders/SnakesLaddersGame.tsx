@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import ReactionBurst from '../../components/ReactionBurst'
+import { useAuth } from '../../auth/AuthContext'
 import { play, unlockAudio } from '../../lib/sound'
 import type { ReactionEvent, ReactionFx } from '../../reactions/types'
 import GameShell from '../GameShell'
-import Dice, { useDiceRoll } from '../shared/Dice'
+import { useDiceRoll } from '../shared/Dice'
 import { ModeSetup, ResultBanner, type PlayMode } from '../shared/kit'
-import SnakesCanvas, { CLIMB_MS, HOP_MS, SLIDE_MS } from './SnakesCanvas'
-import { JUMPS } from './path'
+import { CLIMB_MS, HOP_MS, SLIDE_MS } from './SnakesCanvas'
+import SnakesTable from './SnakesTable'
+import { JUMPS, WALK_DELAY_MS } from './path'
 
 type Props = { onExit: () => void }
 
@@ -15,15 +16,19 @@ function wait(ms: number) {
 }
 
 export default function SnakesLaddersGame({ onExit }: Props) {
+  const { user } = useAuth()
+  const myName = user?.displayName?.trim() || 'You'
   const [mode, setMode] = useState<PlayMode>('computer')
-  const [names, setNames] = useState<[string, string]>(['You', 'Computer'])
+  const [names, setNames] = useState<[string, string]>([myName, 'Computer'])
   const [started, setStarted] = useState(false)
   const [round, setRound] = useState(0)
   const [pos, setPos] = useState([0, 0])
   const [shown, setShown] = useState([0, 0])
   const [turn, setTurn] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState('Roll a 1–6. Exact 100 wins.')
+  const [paused, setPaused] = useState(false)
+  const [rolled, setRolled] = useState<number | null>(null)
+  const [msg, setMsg] = useState('Tap the dice. Exact 100 wins.')
   const diceRoll = useDiceRoll()
   const [fx, setFx] = useState<ReactionFx | null>(null)
   const fxSeq = useRef(0)
@@ -41,7 +46,10 @@ export default function SnakesLaddersGame({ onExit }: Props) {
     setShown([0, 0])
     setTurn(0)
     setBusy(false)
-    setMsg('Roll a 1–6. Exact 100 wins.')
+    setPaused(false)
+    setRolled(null)
+    setMsg(`${myName}, tap the dice.`)
+    setNames((prev) => [prev[0] || myName, mode === 'computer' ? 'Computer' : prev[1] || 'Friend'])
   }
 
   async function walk(who: number, from: number, to: number) {
@@ -61,7 +69,7 @@ export default function SnakesLaddersGame({ onExit }: Props) {
         next[who] = n
         return next
       })
-      await wait(HOP_MS + 20)
+      await wait(HOP_MS + 50)
     }
   }
 
@@ -72,6 +80,7 @@ export default function SnakesLaddersGame({ onExit }: Props) {
     const raw = current[who] + n
     if (raw > 100) {
       setMsg(`${labels[who]} rolled ${n}. Need exact ${100 - current[who]}.`)
+      setPaused(false)
       setTurn(1 - who)
       setBusy(false)
       return
@@ -79,7 +88,7 @@ export default function SnakesLaddersGame({ onExit }: Props) {
     await walk(who, current[who], raw)
     const landed = JUMPS[raw] ?? raw
     if (landed !== raw) {
-      await wait(160)
+      await wait(180)
       play(landed > raw ? 'climb' : 'slide')
       setShown((prev) => {
         const next = [...prev]
@@ -111,6 +120,8 @@ export default function SnakesLaddersGame({ onExit }: Props) {
       fxSeq.current += 1
       setFx({ seq: fxSeq.current, events })
     }
+    setPaused(false)
+    setRolled(null)
     if (landed === 100) {
       setBusy(false)
       return
@@ -121,18 +132,53 @@ export default function SnakesLaddersGame({ onExit }: Props) {
 
   function roll() {
     if (!started || winner != null || busy || diceRoll.rolling) return
+    if (mode === 'computer' && turn !== 0 && live.current.turn !== 1) return
     unlockAudio()
     setBusy(true)
+    setRolled(null)
     diceRoll.spin((n) => {
-      void finishRoll(n)
+      const who = live.current.turn
+      setRolled(n)
+      setPaused(true)
+      setMsg(`${live.current.names[who]} rolled ${n}`)
+      void (async () => {
+        await wait(WALK_DELAY_MS)
+        await finishRoll(n)
+      })()
     })
   }
 
   useEffect(() => {
     if (!started || mode !== 'computer' || turn !== 1 || winner != null || busy) return
-    const t = window.setTimeout(() => roll(), 520)
+    const t = window.setTimeout(() => roll(), 700)
     return () => window.clearTimeout(t)
   }, [started, mode, turn, winner, busy, pos])
+
+  const canRoll = started && winner == null && (mode === 'friend' || turn === 0) && !busy && diceRoll.phase === 'idle'
+  const hint =
+    winner != null
+      ? `${names[winner]} reached 100.`
+      : diceRoll.phase !== 'idle'
+        ? `${names[turn]} is rolling`
+        : paused
+          ? `${names[turn]} rolled ${rolled}. Watch the coin.`
+          : busy
+            ? `${names[turn]} is walking`
+            : canRoll
+              ? `${names[turn]}, tap the dice to roll.`
+              : `${names[turn]} is playing`
+  const alert =
+    winner != null
+      ? `${names[winner]} reached 100.`
+      : diceRoll.phase !== 'idle'
+        ? `${names[turn]} is rolling the dice`
+        : paused
+          ? `${names[turn]} rolled ${rolled}`
+          : busy
+            ? `${names[turn]} is walking`
+            : mode === 'computer' && turn === 0
+              ? `${names[0]}, your turn. Tap the dice.`
+              : `${names[turn]}, your turn.`
 
   return (
     <GameShell
@@ -145,48 +191,41 @@ export default function SnakesLaddersGame({ onExit }: Props) {
       finished={winner != null}
       score={winner === 0 ? 1 : 0}
       round={round}
+      focus={started}
+      fit={started}
       reactWith={mode === 'computer' ? names[1] : undefined}
     >
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (
-        <div className="pt-2">
-          <div className="grid grid-cols-2 gap-2">
-            {names.map((name, slot) => (
-              <div
-                key={name + slot}
-                className={`rounded-2xl px-3 py-2 text-center shadow-sm ${turn === slot && winner == null ? 'ring-2 ring-[#f59e0b] shadow-[0_0_18px_#f59e0b55]' : ''} ${slot === 0 ? 'bg-[linear-gradient(180deg,#fecdd3,#fb7185)] text-[#7f1d1d]' : 'bg-[linear-gradient(180deg,#99f6e4,#2dd4bf)] text-[#134e4a]'}`}
-              >
-                <p className="text-xs font-extrabold">{name}</p>
-                <p className="font-display text-lg font-extrabold">Square {pos[slot]}</p>
-              </div>
-            ))}
-          </div>
-          <p className="mt-3 text-center text-sm font-extrabold text-[#7c2d12]">{msg}</p>
-          <div className="mt-3 flex flex-col items-center justify-center gap-1 [perspective:520px]">
-            <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
-            <ReactionBurst fx={fx} anchor="tray" board="snakes" playerIds={['0', '1']} />
-          </div>
-          <SnakesCanvas positions={shown} />
-          <p className="mt-2 text-center text-[11px] font-bold text-[#594e60]">Walk the squares. Ladders lift you up. Snakes slide you down.</p>
-          {winner == null && (mode === 'friend' || turn === 0) && (
-            <button
-              type="button"
-              onClick={roll}
-              disabled={busy || diceRoll.rolling}
-              className="mt-4 w-full rounded-2xl bg-[linear-gradient(180deg,#fb7185,#b91c1c)] py-3 text-sm font-extrabold text-white shadow-[0_7px_0_#7f1d1d,0_12px_24px_#7f1d1d44] disabled:opacity-40"
-            >
-              Roll dice
-            </button>
-          )}
-          {winner != null && (
-            <>
-              <ResultBanner text={`${names[winner]} reached 100.`} />
-              <button type="button" onClick={start} className="mt-3 w-full rounded-2xl bg-[#b91c1c] py-3 text-sm font-extrabold text-white">
-                Play again
-              </button>
-            </>
-          )}
+        <div className="flex min-h-0 flex-1 flex-col gap-1">
+          <p className="shrink-0 rounded-[14px] bg-[#fff3d1] px-3 py-1.5 text-center text-xs font-extrabold text-[#7c2d12]">{msg}</p>
+          <SnakesTable
+            seats={names.map((name, slot) => ({
+              name,
+              square: shown[slot],
+              active: turn === slot && winner == null,
+            }))}
+            positions={shown}
+            diceFace={diceRoll.face}
+            dicePhase={diceRoll.phase}
+            canRoll={canRoll}
+            onRoll={roll}
+            hint={hint}
+            alert={alert}
+            fx={fx}
+            playerIds={['0', '1']}
+            footer={
+              winner != null ? (
+                <>
+                  <ResultBanner text={`${names[winner]} reached 100.`} />
+                  <button type="button" onClick={start} className="mt-2 min-h-10 rounded-2xl bg-[#b91c1c] px-4 text-sm font-extrabold text-white">
+                    Play again
+                  </button>
+                </>
+              ) : null
+            }
+          />
         </div>
       )}
     </GameShell>

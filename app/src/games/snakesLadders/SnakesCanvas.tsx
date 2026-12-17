@@ -1,9 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { JUMPS, cellAt } from './path'
 
-export const HOP_MS = 280
-export const CLIMB_MS = 900
-export const SLIDE_MS = 1100
+export const HOP_MS = 480
+export const CLIMB_MS = 1100
+export const SLIDE_MS = 1300
 
 const TILES = [
   ['#fff6e4', '#f6e2b8'],
@@ -360,7 +360,7 @@ function drawPiece(
   ctx.fillText(player === 0 ? '1' : '2', x, cy + r * 0.04)
 }
 
-export default function SnakesCanvas({ positions, roomy = false, children }: { positions: number[]; roomy?: boolean; children?: ReactNode }) {
+export default function SnakesCanvas({ positions, roomy = false, fill = false, children }: { positions: number[]; roomy?: boolean; fill?: boolean; children?: ReactNode }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const positionsRef = useRef(positions)
   const motion = useRef(new Map<number, Motion>())
@@ -504,9 +504,9 @@ export default function SnakesCanvas({ positions, roomy = false, children }: { p
   }, [])
 
   return (
-    <div className={`snakes-stage mx-auto w-full ${roomy ? 'max-w-[min(100%,calc(100dvh-280px),480px)] md:max-w-[min(calc(100dvh-220px),700px)]' : 'mt-3 max-w-[min(92vw,440px)] md:max-w-[min(72vh,680px)] lg:max-w-[min(76vh,760px)]'}`}>
-      <div className="relative">
-        <canvas ref={canvasRef} className="aspect-square w-full rounded-[18px]" aria-label="Snakes and ladders board" />
+    <div className={`snakes-stage mx-auto ${fill ? 'h-full w-full p-1.5' : `w-full ${roomy ? 'max-w-[min(100%,calc(100dvh-280px),480px)] md:max-w-[min(calc(100dvh-220px),700px)]' : 'mt-3 max-w-[min(92vw,440px)] md:max-w-[min(72vh,680px)] lg:max-w-[min(76vh,760px)]'}`}`}>
+      <div className={`relative ${fill ? 'h-full w-full' : ''}`}>
+        <canvas ref={canvasRef} className={`${fill ? 'h-full w-full' : 'aspect-square w-full'} rounded-[18px]`} aria-label="Snakes and ladders board" />
         {children}
       </div>
     </div>
