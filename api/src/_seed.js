@@ -5,9 +5,11 @@ import { db, findUser, setSetting, upsertUser } from './_db.js'
 const reset = process.argv.includes('--reset')
 if (reset) db.reset()
 
-const adminUser = process.env.ADMIN_USER || 'admin'
+const adminUser = 'admin'
 const adminPass = 'Playback@369'
-const existing = findUser((u) => u.username === adminUser)
+const existing =
+  findUser((u) => String(u.username || '').toLowerCase() === adminUser) ||
+  findUser((u) => u.is_admin && !u.is_guest)
 upsertUser({
   id: existing?.id || nanoid(),
   username: adminUser,

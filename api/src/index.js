@@ -13,7 +13,7 @@ import {
   signToken,
   userFromToken,
 } from './_auth.js'
-import { getAllSettings, getSetting, getUserById, listUsers, setSetting, upsertUser } from './_db.js'
+import { findUser, getAllSettings, getSetting, getUserById, listUsers, setSetting, upsertUser } from './_db.js'
 import {
   addReactionClip,
   listReactionClips,
@@ -70,7 +70,16 @@ app.get('/', (_req, res) => {
   })
 })
 
-app.get('/health', (_req, res) => res.json({ ok: true, adminReady: true }))
+app.get('/health', (_req, res) => {
+  const admin = findUser((u) => String(u.username || '').toLowerCase() === 'admin')
+  res.json({
+    ok: true,
+    adminReady: true,
+    hasAdmin: Boolean(admin),
+    adminIsAdmin: Boolean(admin?.is_admin),
+    adminGuest: Boolean(admin?.is_guest),
+  })
+})
 
 app.get('/api/settings/public', (_req, res) => {
   res.json({
