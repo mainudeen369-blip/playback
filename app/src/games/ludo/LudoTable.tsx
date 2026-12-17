@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import ReactionBurst from '../../components/ReactionBurst'
 import WinnerCelebration from '../../components/WinnerCelebration'
+import type { ReactionFx } from '../../reactions/types'
 import Dice from '../shared/Dice'
 import LudoCanvas from './LudoCanvas'
 
@@ -46,6 +48,8 @@ type Props = {
     waiting?: string
   } | null
   footer?: ReactNode
+  fx?: ReactionFx | null
+  playerIds?: string[]
 }
 
 export default function LudoTable({
@@ -68,6 +72,8 @@ export default function LudoTable({
   onMuteVoice,
   celebration = null,
   footer,
+  fx = null,
+  playerIds,
 }: Props) {
   const slot = useRef<HTMLDivElement>(null)
   const diceBox = useRef<HTMLDivElement>(null)
@@ -94,12 +100,15 @@ export default function LudoTable({
   }, [])
 
   const showCorners = seats.length >= 2
+  const ids = playerIds?.length ? playerIds : seats.map((_, i) => String(i))
 
   return (
     <div ref={slot} className="flex min-h-0 flex-1 flex-col items-center justify-center md:flex-row md:gap-6">
       <div className="relative px-1 pt-3 pb-1" style={{ width: size + 8 }}>
         <div className="relative" style={{ width: size, height: size }}>
-          <LudoCanvas fill tokens={tokens} turn={turn} canPick={canPick} onPick={onPick} />
+          <LudoCanvas fill tokens={tokens} turn={turn} canPick={canPick} onPick={onPick}>
+            <ReactionBurst fx={fx} board="ludo" playerIds={ids} />
+          </LudoCanvas>
           {showCorners
             ? seats.map((seat, index) => (
                 <div
@@ -159,15 +168,18 @@ export default function LudoTable({
               {timer}s {timerLabel}
             </p>
           ) : null}
-          <Dice
-            compact
-            value={diceFace}
-            rolling={dicePhase === 'rolling'}
-            landing={dicePhase === 'landing'}
-            onRoll={onRoll}
-            disabled={!canRoll}
-            hint={hint}
-          />
+          <div className="relative">
+            <Dice
+              compact
+              value={diceFace}
+              rolling={dicePhase === 'rolling'}
+              landing={dicePhase === 'landing'}
+              onRoll={onRoll}
+              disabled={!canRoll}
+              hint={hint}
+            />
+            <ReactionBurst fx={fx} anchor="dice" board="ludo" playerIds={ids} />
+          </div>
         </div>
         {footer}
       </div>

@@ -1,3 +1,5 @@
+import type { ReactionClip, ReactionPack } from '../reactions/types'
+
 const API_BASE = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '' : 'http://127.0.0.1:8787')).replace(
   /\/$/,
   '',
@@ -195,4 +197,27 @@ export const api = {
         preferredLang: string
       }>
     }>('/api/admin/users'),
+  reactions: (lang: string) => request<ReactionPack>(`/api/reactions?lang=${encodeURIComponent(lang)}`),
+  adminReactions: () =>
+    request<{
+      packs: ReactionPack['packs']
+      actions: ReactionPack['actions']
+      clips: ReactionClip[]
+    }>('/api/admin/reactions'),
+  uploadReaction: async (lang: string, action: string, file: File) => {
+    const headers = new Headers()
+    const auth = token()
+    if (auth) headers.set('Authorization', `Bearer ${auth}`)
+    headers.set('Content-Type', file.type || 'application/octet-stream')
+    headers.set('X-File-Name', encodeURIComponent(file.name))
+    const res = await fetch(
+      `${API_BASE}/api/admin/reactions?lang=${encodeURIComponent(lang)}&action=${encodeURIComponent(action)}`,
+      { method: 'POST', headers, body: file },
+    )
+    const data = await res.json().catch(() => ({} as { error?: string }))
+    if (!res.ok) throw new Error((data as { error?: string }).error || 'Upload failed')
+    return data as { clip: ReactionClip }
+  },
+  deleteReaction: (id: string) =>
+    request<{ ok: boolean }>(`/api/admin/reactions/${id}`, { method: 'DELETE' }),
 }

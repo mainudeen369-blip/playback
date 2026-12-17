@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { isTurnVoiceOff, play, setTurnVoiceOff, speak, stopSpeech, unlockAudio } from '../../lib/sound'
+import type { ReactionEvent, ReactionFx } from '../../reactions/types'
 import GameShell from '../GameShell'
 import { useDiceRoll } from '../shared/Dice'
 import { ModeSetup, type PlayMode } from '../shared/kit'
@@ -43,6 +44,8 @@ export default function LudoGame({ onExit }: Props) {
   const [rollUntil, setRollUntil] = useState(0)
   const [now, setNow] = useState(Date.now())
   const diceRoll = useDiceRoll()
+  const [fx, setFx] = useState<ReactionFx | null>(null)
+  const fxSeq = useRef(0)
   const live = useRef({ tokens, turn, dice, sixes, names, mode, busy })
   live.current = { tokens, turn, dice, sixes, names, mode, busy }
   const homeCount = (p: number) => tokens[p].filter((t) => t.pos === 57).length
@@ -68,6 +71,12 @@ export default function LudoGame({ onExit }: Props) {
   function armRoll() {
     setRollUntil(Date.now() + ROLL_MS)
     setNow(Date.now())
+  }
+
+  function showFx(events: ReactionEvent[]) {
+    if (!events.length) return
+    fxSeq.current += 1
+    setFx({ seq: fxSeq.current, events })
   }
 
   function canMove(player: number, token: Token, n: number) {
@@ -122,6 +131,7 @@ export default function LudoGame({ onExit }: Props) {
       setDice(n)
       setMsg(`${labels[who]} rolled a third 6. Turn lost.`)
       play('out')
+      showFx([{ kind: 'ludo.three_sixes', playerId: String(who), at: 'dice' }])
       setSixes(0)
       setDice(null)
       setTurn(1 - who)
@@ -133,9 +143,11 @@ export default function LudoGame({ onExit }: Props) {
     const options = movable(who, n, current)
     if (options.length === 0) {
       setMsg(`${labels[who]} rolled ${n}. No move.`)
+      showFx([{ kind: 'ludo.no_move', playerId: String(who), at: 'dice' }])
       window.setTimeout(() => finishTurn(n, n === 6), 500)
       return
     }
+    if (n === 6) showFx([{ kind: 'ludo.six', playerId: String(who), at: 'dice' }])
     setMsg(`${labels[who]} rolled ${n}. Tap a glowing token.`)
   }
 
@@ -177,6 +189,22 @@ export default function LudoGame({ onExit }: Props) {
     setShown(next)
     const home = next[who].every((t) => t.pos === 57)
     const captured = next.some((row, player) => player !== who && row.some((token, index) => token.pos === -1 && current[player][index].pos >= 0))
+    const events: ReactionEvent[] = []
+    if (from === -1) events.push({ kind: 'ludo.leave_home', playerId: String(who), tokenIndex: index, pos: 0 })
+    if (next[who][index].pos === 57) events.push({ kind: 'ludo.home', playerId: String(who), tokenIndex: index, pos: 57 })
+    if (captured) {
+      events.push({ kind: 'ludo.cut', playerId: String(who), tokenIndex: index, pos: dest })
+      next.forEach((row, player) => {
+        if (player === who) return
+        row.forEach((token, tokenIndex) => {
+          if (token.pos === -1 && current[player][tokenIndex].pos >= 0) {
+            events.push({ kind: 'ludo.cut_victim', playerId: String(player), tokenIndex, pos: -1 })
+          }
+        })
+      })
+    }
+    if (home) events.push({ kind: 'ludo.win', playerId: String(who), at: 'center' })
+    showFx(events)
     if (home) {
       play('win')
       setMsg(`${labels[who]} brought all tokens home.${captured ? ' Cut. Coin sent home.' : ''}`)
@@ -318,6 +346,7 @@ export default function LudoGame({ onExit }: Props) {
                   }
                 : null
             }
+            fx={fx}
           />
         </div>
       )}

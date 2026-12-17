@@ -26,6 +26,12 @@ function armLudoRoll(state) {
   state.rollUntil = Date.now() + LUDO_ROLL_MS
 }
 
+function pushFx(state, events) {
+  if (!events?.length) return
+  state.fxSeq = (state.fxSeq || 0) + 1
+  state.fx = { seq: state.fxSeq, at: Date.now(), events }
+}
+
 function ludoLegalIndexes(state, userId) {
   return (state.tokens?.[userId] || []).map((pos, i) => (ludoCanMove(pos, state.dice) ? i : -1)).filter((i) => i >= 0)
 }
@@ -39,18 +45,21 @@ function ludoBestIndex(state, userId) {
 
 function ludoDoMove(state, userId, index, prefix) {
   const tokens = state.tokens[userId]
-  if (tokens[index] === -1) tokens[index] = 0
+  const leftHome = tokens[index] === -1
+  if (leftHome) tokens[index] = 0
   else tokens[index] += state.dice
   const playerIndex = state.order.indexOf(userId)
   const abs = ludoAbs(playerIndex, tokens[index])
   const cutNames = []
+  const victims = []
   if (abs != null && !SAFE_ABS.has(abs)) {
     state.order.forEach((otherId, otherIndex) => {
       if (otherId === userId) return
       let hit = false
-      state.tokens[otherId] = state.tokens[otherId].map((pos) => {
+      state.tokens[otherId] = state.tokens[otherId].map((pos, tokenIndex) => {
         if (ludoAbs(otherIndex, pos) === abs) {
           hit = true
+          victims.push({ playerId: otherId, tokenIndex, pos: -1 })
           return -1
         }
         return pos
@@ -61,6 +70,15 @@ function ludoDoMove(state, userId, index, prefix) {
   const cutText = cutNames.length ? ` Cut ${cutNames.join(' and ')}. Coin sent home.` : ''
   const won = tokens.every((pos) => pos === 57)
   const extra = state.dice === 6
+  const events = []
+  if (leftHome) events.push({ kind: 'ludo.leave_home', playerId: userId, tokenIndex: index, pos: 0 })
+  if (tokens[index] === 57) events.push({ kind: 'ludo.home', playerId: userId, tokenIndex: index, pos: 57 })
+  if (victims.length) {
+    events.push({ kind: 'ludo.cut', playerId: userId, tokenIndex: index, pos: tokens[index] })
+    victims.forEach((victim) => events.push({ kind: 'ludo.cut_victim', ...victim }))
+  }
+  if (won) events.push({ kind: 'ludo.win', playerId: userId, at: 'center' })
+  pushFx(state, events)
   state.dice = null
   state.captured = cutNames.length > 0
   if (won) {
@@ -656,20 +674,35 @@ export function applyEngine(game, state, userId, action = {}) {
     const roll = 1 + Math.floor(Math.random() * 6)
     state.lastRoll = roll
     state.rollSeq = (state.rollSeq || 0) + 1
-    let next = state.pos[userId] + roll
+    const from = Number(state.pos[userId] || 0)
+    let next = from + roll
+    const events = []
+    if (roll === 6) events.push({ kind: 'snakes.six', playerId: userId, at: 'dice' })
     if (next > 100) {
       state.message = `Rolled ${roll}. Need exact 100.`
     } else {
-      if (SNAKES[next]) next = SNAKES[next]
+      const jump = SNAKES[next]
+      if (jump) {
+        events.push({
+          kind: jump > next ? 'snakes.ladder' : 'snakes.snake',
+          playerId: userId,
+          square: jump,
+          from: next,
+        })
+        next = jump
+      }
       state.pos[userId] = next
       state.message = `Rolled ${roll}. Now on ${next}.`
       if (next === 100) {
         state.over = true
         state.winnerId = userId
         state.message = `${state.names[userId]} reached 100.`
+        events.push({ kind: 'snakes.win', playerId: userId, square: 100 })
+        pushFx(state, events)
         return { state }
       }
     }
+    pushFx(state, events)
     if (roll !== 6) state.turnId = nextAlive(state, userId)
     return { state }
   }
@@ -689,13 +722,22 @@ export function applyEngine(game, state, userId, action = {}) {
       state.captured = false
       state.sixes = dice === 6 ? state.sixes + 1 : 0
       const can = state.tokens[userId].some((pos) => ludoCanMove(pos, dice))
-      if (state.sixes >= 3 || !can) {
-        state.message = state.sixes >= 3 ? 'Three sixes. Turn lost.' : `Rolled ${dice}. No move.`
+      if (state.sixes >= 3) {
+        pushFx(state, [{ kind: 'ludo.three_sixes', playerId: userId, at: 'dice' }])
+        state.message = 'Three sixes. Turn lost.'
+        state.dice = null
+        state.sixes = 0
+        state.turnId = nextAlive(state, userId)
+        armLudoRoll(state)
+      } else if (!can) {
+        pushFx(state, [{ kind: 'ludo.no_move', playerId: userId, at: 'dice' }])
+        state.message = `Rolled ${dice}. No move.`
         state.dice = null
         state.sixes = 0
         state.turnId = nextAlive(state, userId)
         armLudoRoll(state)
       } else {
+        if (dice === 6) pushFx(state, [{ kind: 'ludo.six', playerId: userId, at: 'dice' }])
         armLudoRoll(state)
         state.message = `Rolled ${dice}. Pick a token.`
       }

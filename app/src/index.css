@@ -420,6 +420,85 @@
     0 18px 34px #3b241044;
 }
 
+.reaction-pop {
+  width: 0;
+  height: 0;
+  transform: translate(-50%, -118%);
+  animation: reaction-pop 0.38s cubic-bezier(0.2, 1.4, 0.28, 1) both;
+}
+
+.reaction-pop-dice {
+  transform: translate(-50%, 0);
+  animation-name: reaction-pop-dice;
+}
+
+.reaction-bubble {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: 22px 22px 22px 8px;
+  border: 3px solid #fff8e8;
+  background: #211e37;
+  box-shadow: 0 10px 22px #211e3766, 0 0 0 2px #f59e0b88;
+}
+
+.reaction-media {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.reaction-emoji {
+  font-size: 38px;
+  line-height: 1;
+}
+
+.reaction-caption {
+  margin-top: 4px;
+  min-width: 76px;
+  border-radius: 999px;
+  background: #211e37;
+  padding: 2px 8px;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff7e8;
+  box-shadow: 0 4px 10px #211e3744;
+}
+
+@keyframes reaction-pop-dice {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 18%) scale(0.4) rotate(-8deg);
+  }
+  22% {
+    opacity: 1;
+    transform: translate(-50%, -6%) scale(1.1) rotate(3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes reaction-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -40%) scale(0.35) rotate(-10deg);
+  }
+  22% {
+    opacity: 1;
+    transform: translate(-50%, -124%) scale(1.12) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -118%) scale(1) rotate(0deg);
+  }
+}
+
 .ludo-stage {
   padding: 12px;
   border-radius: 30px;

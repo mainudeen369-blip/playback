@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import ReactionBurst from '../../components/ReactionBurst'
 import { play, unlockAudio } from '../../lib/sound'
+import type { ReactionEvent, ReactionFx } from '../../reactions/types'
 import GameShell from '../GameShell'
 import Dice, { useDiceRoll } from '../shared/Dice'
 import { ModeSetup, ResultBanner, type PlayMode } from '../shared/kit'
@@ -23,6 +25,8 @@ export default function SnakesLaddersGame({ onExit }: Props) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('Roll a 1–6. Exact 100 wins.')
   const diceRoll = useDiceRoll()
+  const [fx, setFx] = useState<ReactionFx | null>(null)
+  const fxSeq = useRef(0)
   const live = useRef({ pos, turn, names, mode, busy })
   live.current = { pos, turn, names, mode, busy }
   const winner = pos[0] === 100 ? 0 : pos[1] === 100 ? 1 : null
@@ -88,15 +92,26 @@ export default function SnakesLaddersGame({ onExit }: Props) {
     next[who] = landed
     setPos(next)
     setShown(next)
+    const events: ReactionEvent[] = []
+    if (n === 6) events.push({ kind: 'snakes.six', playerId: String(who), at: 'dice' })
     if (landed > raw) {
+      events.push({ kind: 'snakes.ladder', playerId: String(who), square: landed, from: raw })
       setMsg(`${labels[who]} rolled ${n}, climbed ${raw} → ${landed}`)
     } else if (landed < raw) {
+      events.push({ kind: 'snakes.snake', playerId: String(who), square: landed, from: raw })
       setMsg(`${labels[who]} rolled ${n}, snake ${raw} → ${landed}`)
     } else {
       setMsg(`${labels[who]} rolled ${n}, now on ${landed}`)
     }
     if (landed === 100) {
+      events.push({ kind: 'snakes.win', playerId: String(who), square: 100 })
       play('win')
+    }
+    if (events.length) {
+      fxSeq.current += 1
+      setFx({ seq: fxSeq.current, events })
+    }
+    if (landed === 100) {
       setBusy(false)
       return
     }
@@ -147,10 +162,13 @@ export default function SnakesLaddersGame({ onExit }: Props) {
             ))}
           </div>
           <p className="mt-3 text-center text-sm font-extrabold text-[#7c2d12]">{msg}</p>
-          <div className="mt-3 flex justify-center [perspective:520px]">
+          <div className="relative mt-3 flex justify-center [perspective:520px]">
             <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
+            <ReactionBurst fx={fx} anchor="dice" board="snakes" playerIds={['0', '1']} />
           </div>
-          <SnakesCanvas positions={shown} />
+          <SnakesCanvas positions={shown}>
+            <ReactionBurst fx={fx} board="snakes" playerIds={['0', '1']} />
+          </SnakesCanvas>
           <p className="mt-2 text-center text-[11px] font-bold text-[#594e60]">Walk the squares. Ladders lift you up. Snakes slide you down.</p>
           {winner == null && (mode === 'friend' || turn === 0) && (
             <button

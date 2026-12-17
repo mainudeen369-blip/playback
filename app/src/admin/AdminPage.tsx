@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { useLanguage } from '../i18n/LanguageContext'
+import ReactionsAdmin from './ReactionsAdmin'
 
 export default function AdminPage({ onExit }: { onExit: () => void }) {
   const { t, options } = useLanguage()
@@ -75,6 +76,8 @@ export default function AdminPage({ onExit }: { onExit: () => void }) {
           {message ? <p className="text-sm font-semibold text-[#0f766e]">{message}</p> : null}
           {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
         </section>
+
+        <ReactionsAdmin />
 
         <section className="mt-6">
           <h2 className="font-display text-lg font-extrabold">{t('users')}</h2>

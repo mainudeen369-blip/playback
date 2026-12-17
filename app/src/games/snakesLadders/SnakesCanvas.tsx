@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { JUMPS, cellAt } from './path'
 
 export const HOP_MS = 280
@@ -360,7 +360,7 @@ function drawPiece(
   ctx.fillText(player === 0 ? '1' : '2', x, cy + r * 0.04)
 }
 
-export default function SnakesCanvas({ positions, roomy = false }: { positions: number[]; roomy?: boolean }) {
+export default function SnakesCanvas({ positions, roomy = false, children }: { positions: number[]; roomy?: boolean; children?: ReactNode }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const positionsRef = useRef(positions)
   const motion = useRef(new Map<number, Motion>())
@@ -505,7 +505,10 @@ export default function SnakesCanvas({ positions, roomy = false }: { positions: 
 
   return (
     <div className={`snakes-stage mx-auto w-full ${roomy ? 'max-w-[min(100%,calc(100dvh-280px),480px)] md:max-w-[min(calc(100dvh-220px),700px)]' : 'mt-3 max-w-[min(92vw,440px)] md:max-w-[min(72vh,680px)] lg:max-w-[min(76vh,760px)]'}`}>
-      <canvas ref={canvasRef} className="aspect-square w-full rounded-[18px]" aria-label="Snakes and ladders board" />
+      <div className="relative">
+        <canvas ref={canvasRef} className="aspect-square w-full rounded-[18px]" aria-label="Snakes and ladders board" />
+        {children}
+      </div>
     </div>
   )
 }

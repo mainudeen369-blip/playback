@@ -187,6 +187,31 @@ function move(state, userId, index) {
   check('time-up auto move on a 6 leaves the yard', state.tokens.red[0] === 0 && state.turnId === 'red', JSON.stringify(state.tokens.red))
 }
 
+{
+  const state = fresh()
+  state.tokens.red = [3, -1, -1, -1]
+  state.tokens.green = [31, -1, -1, -1]
+  state.dice = 2
+  move(state, 'red', 0)
+  const kinds = (state.fx?.events || []).map((e) => e.kind).join(',')
+  check(
+    'a cut emits winner and victim comedy reactions',
+    kinds.includes('ludo.cut') && kinds.includes('ludo.cut_victim') && state.fx.seq >= 1,
+    kinds,
+  )
+}
+
+{
+  const state = fresh()
+  state.dice = 6
+  move(state, 'red', 0)
+  check(
+    'leaving home emits a leave_home reaction on that coin',
+    state.fx?.events?.some((e) => e.kind === 'ludo.leave_home' && e.tokenIndex === 0 && e.pos === 0),
+    JSON.stringify(state.fx),
+  )
+}
+
 if (failures.length) {
   console.error(`\n${failures.length} failure(s)`)
   process.exit(1)

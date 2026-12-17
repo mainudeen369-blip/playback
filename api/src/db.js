@@ -23,6 +23,7 @@ function emptyDb() {
     rooms: [],
     room_players: [],
     score_events: [],
+    reactions: [],
   }
 }
 
@@ -36,6 +37,7 @@ function load() {
 }
 
 let state = load()
+if (!Array.isArray(state.reactions)) state.reactions = []
 
 function save() {
   fs.writeFileSync(dbPath, JSON.stringify(state, null, 2))

@@ -7,7 +7,9 @@ import { useLanguage } from '../i18n/LanguageContext'
 import { isTurnVoiceOff, play, setTurnVoiceOff, speak, stopSpeech, unlockAudio } from '../lib/sound'
 import { CATALOG } from './catalog'
 import GameShell from './GameShell'
+import ReactionBurst from '../components/ReactionBurst'
 import WinnerCelebration from '../components/WinnerCelebration'
+import type { ReactionFx } from '../reactions/types'
 import LudoTable from './ludo/LudoTable'
 import { MATCH_MAX_PLAYERS, minPlayersFor } from './matchLimits'
 import Dice, { useDiceRoll } from './shared/Dice'
@@ -758,7 +760,9 @@ function PlayBoard({
     const positions = room.players.map((p) => Number(pos[p.userId] ?? 0))
     return (
       <div className="space-y-3 md:grid md:grid-cols-[minmax(0,1fr)_250px] md:items-start md:gap-5 md:space-y-0">
-        <SnakesCanvas positions={positions} roomy />
+        <SnakesCanvas positions={positions} roomy>
+          <ReactionBurst fx={(match.fx as ReactionFx | undefined) || null} board="snakes" playerIds={room.players.map((p) => p.userId)} />
+        </SnakesCanvas>
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3 md:block md:space-y-3">
             <div className="min-w-0 flex-1 space-y-1">
@@ -768,8 +772,9 @@ function PlayBoard({
                 </p>
               ))}
             </div>
-            <div className="flex shrink-0 justify-center [perspective:520px]">
+            <div className="relative flex shrink-0 justify-center [perspective:520px]">
               <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
+              <ReactionBurst fx={(match.fx as ReactionFx | undefined) || null} anchor="dice" board="snakes" playerIds={room.players.map((p) => p.userId)} />
             </div>
           </div>
           <p className="text-center text-xs font-bold text-[#594e60]">Ladders climb. Snakes slide. Land exactly on 100.</p>
@@ -832,6 +837,8 @@ function PlayBoard({
         voiceOffLabel={voiceOffLabel}
         onMuteVoice={onMuteVoice}
         celebration={celebration}
+        fx={(match.fx as ReactionFx | undefined) || null}
+        playerIds={room.players.map((p) => p.userId)}
       />
     )
   }

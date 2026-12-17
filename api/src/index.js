@@ -14,6 +14,14 @@ import {
   userFromToken,
 } from './auth.js'
 import { getAllSettings, getSetting, getUserById, listUsers, setSetting, upsertUser } from './db.js'
+import {
+  addReactionClip,
+  listReactionClips,
+  publicReactionPack,
+  reactionCatalog,
+  reactionFile,
+  removeReactionClip,
+} from './reactions.js'
 import { publicLimits } from './matchLimits.js'
 import {
   noteSocketJoin,
@@ -232,6 +240,50 @@ app.post('/api/rooms/:code/next-round', requireUser, (req, res) => {
   const result = nextRound(req.params.code, req.user.id)
   if (result.error) return res.status(400).json(result)
   io.to(`room:${result.room.code}`).emit('room', result.room)
+  res.json(result)
+})
+
+app.get('/api/reactions', (req, res) => {
+  const lang = String(req.query.lang || 'en')
+  res.json(publicReactionPack(lang))
+})
+
+app.get('/api/reactions/media/:id', (req, res) => {
+  const file = reactionFile(req.params.id)
+  if (!file) return res.status(404).json({ error: 'Not found' })
+  res.setHeader('Content-Type', file.mime)
+  res.setHeader('Cache-Control', 'public, max-age=86400')
+  res.sendFile(file.filePath)
+})
+
+app.get('/api/admin/reactions', requireUser, requireAdmin, (_req, res) => {
+  res.json({
+    ...reactionCatalog(),
+    clips: listReactionClips(),
+  })
+})
+
+app.post(
+  '/api/admin/reactions',
+  requireUser,
+  requireAdmin,
+  express.raw({ type: '*/*', limit: '6mb' }),
+  (req, res) => {
+    const result = addReactionClip({
+      lang: String(req.query.lang || ''),
+      action: String(req.query.action || ''),
+      mime: String(req.headers['content-type'] || ''),
+      buffer: Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body || []),
+      originalName: decodeURIComponent(String(req.headers['x-file-name'] || 'clip')),
+    })
+    if (result.error) return res.status(400).json(result)
+    res.json(result)
+  },
+)
+
+app.delete('/api/admin/reactions/:id', requireUser, requireAdmin, (req, res) => {
+  const result = removeReactionClip(req.params.id)
+  if (result.error) return res.status(404).json(result)
   res.json(result)
 })
 

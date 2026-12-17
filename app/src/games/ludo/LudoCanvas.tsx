@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MouseEvent } from 'react'
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { SAFE_ABS, START, cellKind, pathIndexAt, tokenPoint, yardCenter } from './board'
 
 type Token = { pos: number }
@@ -159,6 +159,7 @@ export default function LudoCanvas({
   onPick,
   roomy = false,
   fill = false,
+  children,
 }: {
   tokens: Token[][]
   turn: number
@@ -166,6 +167,7 @@ export default function LudoCanvas({
   onPick: (index: number) => void
   roomy?: boolean
   fill?: boolean
+  children?: ReactNode
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pulse = useRef(0)
@@ -440,12 +442,15 @@ export default function LudoCanvas({
 
   return (
     <div className={`ludo-stage mx-auto ${fill ? 'h-full w-full' : `w-full ${roomy ? 'max-w-[min(100%,calc(100dvh-280px),460px)] md:max-w-[min(calc(100dvh-220px),680px)]' : 'max-w-[min(92vw,420px)] md:max-w-[min(72vh,640px)] lg:max-w-[min(74vh,720px)]'}`}`}>
-      <canvas
-        ref={canvasRef}
-        onClick={hit}
-        className={`cursor-pointer rounded-[18px] ${fill ? 'h-full w-full' : 'aspect-square w-full rounded-[22px]'}`}
-        aria-label="Ludo board"
-      />
+      <div className="relative h-full w-full">
+        <canvas
+          ref={canvasRef}
+          onClick={hit}
+          className={`cursor-pointer rounded-[18px] ${fill ? 'h-full w-full' : 'aspect-square w-full rounded-[22px]'}`}
+          aria-label="Ludo board"
+        />
+        {children}
+      </div>
     </div>
   )
 }
