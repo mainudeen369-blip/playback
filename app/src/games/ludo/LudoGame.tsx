@@ -306,6 +306,7 @@ export default function LudoGame({ onExit }: Props) {
       round={round}
       focus={started}
       fit={started}
+      reactWith={mode === 'computer' ? names[1] : undefined}
     >
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />

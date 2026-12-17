@@ -9,6 +9,7 @@ import {
   upsertUser,
 } from './_db.js'
 import { applyEngine, forfeitEngine, publicEngine, startEngine, tickEngine } from './_engines.js'
+import { findReactionClip } from './_reactions.js'
 import { DISCONNECT_GRACE_MS, isOnlineGame, limitsFor, MATCH_MAX_PLAYERS } from './_matchLimits.js'
 import { touchPlayer } from './_presence.js'
 
@@ -233,7 +234,48 @@ export function startRoom(code, userId, options = {}) {
   return { room: getRoom(room.code), started: true }
 }
 
+const REACT_EMOJIS = new Set(['😂', '😭', '😎', '😱', '🤩', '🔥', '👏', '😤', '🤣', '😅'])
+const REACT_GAP_MS = 700
+
+function applyReact(code, userId, action) {
+  const room = getRoom(code, userId)
+  if (!room) return { error: 'Room not found' }
+  const me = room.players.find((p) => p.userId === userId)
+  if (!me) return { error: 'Not in this room' }
+  if (room.status === 'closed') return { error: 'Room is closed' }
+  const row = getRoomRow(room.code)
+  const now = Date.now()
+  const lastAt = Number(row.payload?.reactAt?.[userId] || 0)
+  if (now - lastAt < REACT_GAP_MS) return { room: getRoom(room.code, userId) }
+  const emoji = String(action.emoji || '')
+  const clipId = String(action.clipId || '')
+  const clip = clipId ? findReactionClip(clipId) : null
+  if (!clip && !REACT_EMOJIS.has(emoji)) return { error: 'Pick an emoji or a saved clip' }
+  const reacts = Array.isArray(row.payload?.reacts) ? row.payload.reacts : []
+  const next = {
+    seq: Number(row.payload?.reactSeq || 0) + 1,
+    userId,
+    name: me.displayName,
+    emoji: clip ? '' : emoji,
+    clipId: clip?.id || '',
+    clipUrl: clip?.url || '',
+    mime: clip?.mime || '',
+    at: now,
+  }
+  saveRoomRow({
+    ...row,
+    payload: {
+      ...(row.payload || {}),
+      reactSeq: next.seq,
+      reactAt: { ...(row.payload?.reactAt || {}), [userId]: now },
+      reacts: [...reacts, next].slice(-16),
+    },
+  })
+  return { room: getRoom(room.code, userId) }
+}
+
 export function applyRoomAction(code, userId, action) {
+  if ((action || {}).type === 'react') return applyReact(code, userId, action || {})
   const room = getRoom(code, userId)
   if (!room) return { error: 'Room not found' }
   if (!room.players.some((p) => p.userId === userId)) return { error: 'Not in this room' }

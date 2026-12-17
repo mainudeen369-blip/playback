@@ -189,6 +189,11 @@ export function listReactionClips(lang, action) {
     .map(publicClip)
 }
 
+export function findReactionClip(id) {
+  const row = rows().find((item) => item.id === id)
+  return row ? publicClip(row) : null
+}
+
 export function publicReactionPack(lang) {
   const pack = REACTION_PACKS.find((p) => p.lang === lang) || REACTION_PACKS[0]
   const clips = {}

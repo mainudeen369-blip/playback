@@ -7,6 +7,7 @@ import { useLanguage } from '../i18n/LanguageContext'
 import { isTurnVoiceOff, play, setTurnVoiceOff, speak, stopSpeech, unlockAudio } from '../lib/sound'
 import { CATALOG } from './catalog'
 import GameShell from './GameShell'
+import PlayerReactPanel, { type LiveReact } from '../components/PlayerReact'
 import ReactionBurst from '../components/ReactionBurst'
 import WinnerCelebration from '../components/WinnerCelebration'
 import type { ReactionFx } from '../reactions/types'
@@ -59,6 +60,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
   const [room, setRoom] = useState(initial)
   const skew = useRef(initial.serverNow ? initial.serverNow - Date.now() : 0)
   const actBusy = useRef(false)
+  const lastReactAt = useRef(0)
   const lastSeq = useRef<number | null>(null)
   const autoKey = useRef('')
   const [turnAlert, setTurnAlert] = useState('')
@@ -250,6 +252,17 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
     void act({ type: 'roll' })
   }
 
+  async function sendReact(payload: { emoji?: string; clipId?: string }) {
+    if (Date.now() - lastReactAt.current < 700) return
+    lastReactAt.current = Date.now()
+    try {
+      const res = await api.roomAction(room.code, { type: 'react', ...payload })
+      applyRoom(res.room)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Reaction failed')
+    }
+  }
+
   async function leave() {
     try {
       await api.leaveRoom(room.code)
@@ -409,7 +422,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
   }, [playing, finished, room, match, myTurn, user?.id, guess, word, aim, power, timing, diceRoll, turnAlert, now, turnVoiceOff, t])
 
   return (
-    <GameShell title={title} onExit={() => void leave()} points={user?.points} gameId={room.game} clockOn={playing} finished={finished} score={Number((match.scores as Record<string, number> | undefined)?.[user?.id || ''] || 0)} focus={boardFocus} fit={ludoFit}>
+    <GameShell title={title} onExit={() => void leave()} points={user?.points} gameId={room.game} clockOn={playing} finished={finished} score={Number((match.scores as Record<string, number> | undefined)?.[user?.id || ''] || 0)} focus={boardFocus} fit={ludoFit} reactOn={false}>
       <section className={`${ludoFit ? 'flex min-h-0 flex-1 flex-col gap-1.5' : `pt-2 ${boardFocus ? 'space-y-3' : 'space-y-4'}`}`}>
         {boardFocus ? (
           <div className="flex items-center justify-between gap-2 rounded-[14px] bg-[#211e37] px-3 py-2 text-[#fff7e8]">
@@ -488,6 +501,11 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
           <div className={`${ludoFit ? 'flex min-h-0 flex-1 flex-col' : `space-y-3 ${boardFocus ? '' : 'rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] p-4'}`}`}>
             {boardFocus || ludoFit ? null : <p className="text-sm font-extrabold">{String(match.message || (finished ? 'Match over' : 'Your move'))}</p>}
             {board}
+            <PlayerReactPanel
+              reacts={(room.payload.reacts || []) as LiveReact[]}
+              onReact={(payload) => void sendReact(payload)}
+              disabled={Boolean(me?.lost)}
+            />
             {finished && room.game !== 'ludo' ? (
               <WinnerCelebration
                 title={t('congrats')}

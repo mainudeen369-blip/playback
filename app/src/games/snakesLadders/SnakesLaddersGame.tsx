@@ -145,6 +145,7 @@ export default function SnakesLaddersGame({ onExit }: Props) {
       finished={winner != null}
       score={winner === 0 ? 1 : 0}
       round={round}
+      reactWith={mode === 'computer' ? names[1] : undefined}
     >
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />

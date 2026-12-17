@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import Leaderboard from '../components/Leaderboard'
+import PlayerReactPanel, { useLocalReacts } from '../components/PlayerReact'
 import { listBoard, recordBoard, type BoardBetter, type BoardEntry } from '../lib/leaderboard'
 import { useMatchClock } from './shared/clock'
 
@@ -18,6 +19,8 @@ type Props = {
   round?: number
   focus?: boolean
   fit?: boolean
+  reactOn?: boolean
+  reactWith?: string
 }
 
 export default function GameShell({
@@ -34,11 +37,20 @@ export default function GameShell({
   round = 0,
   focus = false,
   fit = false,
+  reactOn,
+  reactWith,
 }: Props) {
   const { user } = useAuth()
   const seconds = useMatchClock(Boolean(gameId) && clockOn, finished, round)
   const [rows, setRows] = useState<BoardEntry[]>(() => (gameId ? listBoard(gameId, better) : []))
   const savedRound = useRef<number | null>(null)
+  const showReact = reactOn ?? Boolean(clockOn)
+  const localReact = useLocalReacts({
+    selfName: user?.displayName || 'You',
+    otherName: reactWith,
+    reply: Boolean(reactWith),
+    resetKey: round,
+  })
 
   useEffect(() => {
     savedRound.current = null
@@ -61,9 +73,18 @@ export default function GameShell({
     )
   }, [finished, gameId, round, score, better, seconds, user?.displayName])
 
+  const reactPanel = showReact ? (
+    <div className="mt-3">
+      <PlayerReactPanel reacts={localReact.reacts} onReact={localReact.onReact} />
+    </div>
+  ) : null
+
   const playArea = gameId && !focus ? (
     <div className="md:grid md:grid-cols-[minmax(0,1fr)_240px] md:items-start md:gap-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-8">
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0">
+        {children}
+        {reactPanel}
+      </div>
       <aside className="mt-5 space-y-3 md:mt-0">
         <div className="rounded-[18px] border border-[#e5d8c5] bg-white px-3 py-2 text-center">
           <p className="text-[11px] font-extrabold tracking-[0.14em] text-[#913a22] uppercase">This round</p>
@@ -74,7 +95,10 @@ export default function GameShell({
       </aside>
     </div>
   ) : (
-    children
+    <>
+      {children}
+      {reactPanel}
+    </>
   )
 
   return (

@@ -102,6 +102,17 @@ export type Room = {
     roundResults?: Array<{ round: number; caught: boolean; awarded: number }>
     match?: Record<string, unknown>
     presence?: Record<string, unknown>
+    reactSeq?: number
+    reacts?: Array<{
+      seq: number
+      userId: string
+      name: string
+      emoji?: string
+      clipId?: string
+      clipUrl?: string
+      mime?: string
+      at: number
+    }>
   }
   players: RoomPlayer[]
 }

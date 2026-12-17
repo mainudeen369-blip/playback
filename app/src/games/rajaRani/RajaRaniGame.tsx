@@ -3,6 +3,7 @@ import { io, type Socket } from 'socket.io-client'
 import { api, type Room } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import Leaderboard from '../../components/Leaderboard'
+import PlayerReactPanel, { type LiveReact, useLocalReacts } from '../../components/PlayerReact'
 import PointsPopup from '../../components/PointsPopup'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { roleHint, roleLabel } from '../../i18n/translations'
@@ -47,6 +48,12 @@ export default function RajaRaniGame({ onExit, initialRoom = null, onSwitchRoom 
   const playing = mode !== 'menu' && phase !== 'lobby'
   const matchRound = mode === 'online' ? (room?.payload.round ?? 1) + (phase === 'lobby' ? 0 : 0) : localRound
   const seconds = useMatchClock(playing, phase === 'result', matchRound)
+  const lastReactAt = useRef(0)
+  const localReact = useLocalReacts({
+    selfName: names[turnIndex] || user?.displayName || 'You',
+    currentName: names[turnIndex] || user?.displayName || 'You',
+    resetKey: localRound,
+  })
   const [boardRows, setBoardRows] = useState<BoardEntry[]>(() => listBoard('raja-rani'))
   const savedRound = useRef<string>('')
 
@@ -392,6 +399,17 @@ export default function RajaRaniGame({ onExit, initialRoom = null, onSwitchRoom 
     mode === 'online' && room && user
       ? room.players[room.payload.turnIndex ?? 0]?.userId === user.id
       : false
+
+  async function sendOnlineReact(payload: { emoji?: string; clipId?: string }) {
+    if (!room?.code || Date.now() - lastReactAt.current < 700) return
+    lastReactAt.current = Date.now()
+    try {
+      const res = await api.roomAction(room.code, { type: 'react', ...payload })
+      applyOnlineRoom(res.room)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Reaction failed')
+    }
+  }
 
   return (
     <div className="flex min-h-dvh justify-center bg-[#e8dcc8] sm:items-center sm:p-6 md:items-stretch md:p-6 lg:p-8">
@@ -867,6 +885,18 @@ export default function RajaRaniGame({ onExit, initialRoom = null, onSwitchRoom 
               {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
             </section>
           )}
+          {playing ? (
+            <div className="pt-3">
+              {mode === 'online' && room ? (
+                <PlayerReactPanel
+                  reacts={(room.payload.reacts || []) as LiveReact[]}
+                  onReact={(payload) => void sendOnlineReact(payload)}
+                />
+              ) : (
+                <PlayerReactPanel reacts={localReact.reacts} onReact={localReact.onReact} />
+              )}
+            </div>
+          ) : null}
         </main>
 
         {coverOn && (

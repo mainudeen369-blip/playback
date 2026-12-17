@@ -74,6 +74,8 @@ const dict = {
     hintSipahi: 'சிப்பாய். திருடன் யார் என்று நீங்கள் மட்டும் சுட்ட வேண்டும்.',
     hintPolice: 'போலீஸ். அறையை கவனிக்கவும். சிப்பாய் குற்றம் சாட்டுவார்.',
     hintMantri: 'மந்திரி. அமைதியாக இருங்கள், ரகசியத்தை காப்பாற்றுங்கள்.',
+    react: 'ரியாக்ஷன்',
+    reactClips: 'படங்கள்',
   },
   en: {
     appName: 'Playback',
@@ -142,6 +144,8 @@ const dict = {
     hintSipahi: 'The Sipahi. Only you can accuse who you think is the Thief.',
     hintPolice: 'The police. Watch the room. Sipahi makes the accusation.',
     hintMantri: 'The minister. Stay calm and keep the secret.',
+    react: 'React',
+    reactClips: 'Clips',
   },
   hi: {
     appName: 'प्लेबैक',
@@ -210,6 +214,8 @@ const dict = {
     hintSipahi: 'सिपाही. सिर्फ आप चोर पर आरोप लगा सकते हैं.',
     hintPolice: 'पुलिस. कमरे पर नज़र रखें. आरोप सिपाही लगाएगा.',
     hintMantri: 'मंत्री. शांत रहें और रहस्य रखें.',
+    react: 'रिएक्ट',
+    reactClips: 'क्लिप',
   },
 } as const
 
