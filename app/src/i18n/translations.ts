@@ -77,6 +77,8 @@ const dict = {
     react: 'ரியாக்ஷன்',
     reactClips: 'படங்கள்',
     closeReact: 'மூடு',
+    memeImages: 'மீம் படங்கள்',
+    memeImagesHelp: 'அறையை உருவாக்கும் நீங்கள், இந்த அறையில் வரும் காமெடி பட மொழியை தேர்வு செய்யுங்கள்.',
   },
   en: {
     appName: 'Playback',
@@ -148,6 +150,8 @@ const dict = {
     react: 'React',
     reactClips: 'Clips',
     closeReact: 'Close',
+    memeImages: 'Meme images',
+    memeImagesHelp: 'Room owner chooses which comedy pack appears in this room, even if the app language is English.',
   },
   hi: {
     appName: 'प्लेबैक',
@@ -219,6 +223,8 @@ const dict = {
     react: 'रिएक्ट',
     reactClips: 'क्लिप',
     closeReact: 'बंद करें',
+    memeImages: 'मीम तस्वीरें',
+    memeImagesHelp: 'कमरा बनाने वाला चुनता है कि इस कमरे में कौन सा कॉमेडी पैक आए, भले ही ऐप भाषा अंग्रेज़ी हो।',
   },
 } as const
 

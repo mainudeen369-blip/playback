@@ -151,13 +151,13 @@ function emitRoom(code, viewerId = null) {
 }
 
 app.post('/api/rooms', requireUser, (req, res) => {
-  const room = createRoom(req.user.id, { rounds: req.body?.rounds, game: req.body?.game })
+  const room = createRoom(req.user.id, { rounds: req.body?.rounds, game: req.body?.game, memeLang: req.body?.memeLang })
   emitRoom(room.code)
   res.json({ room: getRoom(room.code, req.user.id) })
 })
 
 app.patch('/api/rooms/:code/settings', requireUser, (req, res) => {
-  const result = updateRoomSettings(req.params.code, req.user.id, { rounds: req.body?.rounds })
+  const result = updateRoomSettings(req.params.code, req.user.id, { rounds: req.body?.rounds, memeLang: req.body?.memeLang })
   if (result.error) return res.status(400).json(result)
   emitRoom(result.room.code)
   res.json({ room: getRoom(result.room.code, req.user.id) })

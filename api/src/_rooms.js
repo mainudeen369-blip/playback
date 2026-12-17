@@ -65,10 +65,24 @@ function clampRounds(value) {
   return Math.min(10, Math.max(1, Math.round(n)))
 }
 
+function clampMemeLang(value, fallback = 'en') {
+  if (value === 'en' || value === 'ta' || value === 'hi') return value
+  if (fallback === 'en' || fallback === 'ta' || fallback === 'hi') return fallback
+  return 'en'
+}
+
+function clipFitsMemeLang(clip, memeLang) {
+  if (!clip) return false
+  if (!memeLang || clip.lang === memeLang) return true
+  return memeLang !== 'en' && clip.lang === 'en'
+}
+
 export function createRoom(hostId, options = {}) {
   const game = options.game && isOnlineGame(options.game) ? options.game : 'raja-rani'
   const code = roomCode()
   const roundsTotal = clampRounds(options.rounds ?? 1)
+  const host = getUserById(hostId)
+  const memeLang = clampMemeLang(options.memeLang, host?.preferred_lang)
   saveRoomRow({
     code,
     host_id: hostId,
@@ -79,6 +93,7 @@ export function createRoom(hostId, options = {}) {
       accusation: null,
       caught: null,
       roundsTotal,
+      memeLang,
       round: 1,
       roundResults: [],
       presence: {
@@ -98,11 +113,16 @@ export function updateRoomSettings(code, userId, settings = {}) {
   if (room.status !== 'lobby') return { error: 'Can only change settings in lobby' }
   const row = getRoomRow(room.code)
   const roundsTotal = settings.rounds != null ? clampRounds(settings.rounds) : clampRounds(row.payload?.roundsTotal ?? 1)
+  const memeLang =
+    settings.memeLang != null
+      ? clampMemeLang(settings.memeLang, row.payload?.memeLang)
+      : clampMemeLang(row.payload?.memeLang, 'en')
   saveRoomRow({
     ...row,
     payload: {
       ...(row.payload || {}),
       roundsTotal,
+      memeLang,
       round: 1,
       roundResults: [],
     },
@@ -250,6 +270,8 @@ function applyReact(code, userId, action) {
   const emoji = String(action.emoji || '')
   const clipId = String(action.clipId || '')
   const clip = clipId ? findReactionClip(clipId) : null
+  const memeLang = clampMemeLang(row.payload?.memeLang, 'en')
+  if (clip && !clipFitsMemeLang(clip, memeLang)) return { error: 'That clip is not in this room meme pack' }
   if (!clip && !REACT_EMOJIS.has(emoji)) return { error: 'Pick an emoji or a saved clip' }
   const reacts = Array.isArray(row.payload?.reacts) ? row.payload.reacts : []
   const next = {

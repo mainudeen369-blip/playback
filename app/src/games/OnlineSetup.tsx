@@ -6,6 +6,9 @@ import { CATALOG } from './catalog'
 import GameShell from './GameShell'
 import { MATCH_MAX_PLAYERS, minPlayersFor } from './matchLimits'
 import { play, unlockAudio } from '../lib/sound'
+import { useLanguage } from '../i18n/LanguageContext'
+import MemeLangPicker from '../components/MemeLangPicker'
+import type { Lang } from '../i18n/translations'
 
 type Props = {
   game: string
@@ -19,9 +22,11 @@ function cleanCode(value: string) {
 
 export default function OnlineSetup({ game, onExit, onEnterRoom }: Props) {
   const { user } = useAuth()
+  const { lang } = useLanguage()
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [memeLang, setMemeLang] = useState<Lang>(lang)
   const title = CATALOG.find((item) => item.id === game)?.name || 'Online'
   const minPlayers = minPlayersFor(game)
 
@@ -30,7 +35,7 @@ export default function OnlineSetup({ game, onExit, onEnterRoom }: Props) {
     setError('')
     unlockAudio()
     try {
-      const { room } = await api.createRoom(1, game)
+      const { room } = await api.createRoom(1, game, memeLang)
       play('join')
       onEnterRoom(room)
     } catch (err) {
@@ -80,6 +85,8 @@ export default function OnlineSetup({ game, onExit, onEnterRoom }: Props) {
             Create a {title} room and share the code, or type a friend’s code to join their room. {minPlayers === 2 ? 'Two players is enough to start.' : `Need ${minPlayers} players to start.`} Up to {MATCH_MAX_PLAYERS} can join.
           </p>
         </div>
+
+        <MemeLangPicker value={memeLang} onChange={setMemeLang} disabled={busy} />
 
         <button
           type="button"

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { useLanguage } from '../i18n/LanguageContext'
 import { DEFAULT_ACTIONS } from '../reactions/defaults'
+import { useReactionLang } from '../reactions/ReactionLangContext'
 import { useReactions } from '../reactions/useReactions'
 import type { ReactionAction, ReactionClip, ReactionEvent, ReactionFx } from '../reactions/types'
 
@@ -55,7 +56,8 @@ function Bubble({ pop, lang }: { pop: Pop; lang: string }) {
 }
 
 export default function ReactionBurst({ fx, anchor = 'tray' }: Props) {
-  const { lang, t } = useLanguage()
+  const { t } = useLanguage()
+  const lang = useReactionLang()
   const pack = useReactions(lang)
   const last = useRef({ seq: 0, hasPack: false })
   const [pops, setPops] = useState<Pop[]>([])

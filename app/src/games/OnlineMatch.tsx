@@ -8,6 +8,10 @@ import { isTurnVoiceOff, play, setTurnVoiceOff, speak, stopSpeech, unlockAudio }
 import { CATALOG } from './catalog'
 import GameShell from './GameShell'
 import PlayerReactPanel, { type LiveReact } from '../components/PlayerReact'
+import MemeLangPicker from '../components/MemeLangPicker'
+import { ReactionLangProvider } from '../reactions/ReactionLangContext'
+import { isMemeLang, memePackLabel } from '../reactions/memeLang'
+import type { Lang } from '../i18n/translations'
 import WinnerCelebration from '../components/WinnerCelebration'
 import type { ReactionFx } from '../reactions/types'
 import LudoTable from './ludo/LudoTable'
@@ -393,7 +397,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
           /* create anyway */
         }
       }
-      const { room: nextRoom } = await api.createRoom(1, room.game)
+      const { room: nextRoom } = await api.createRoom(1, room.game, room.payload.memeLang || lang)
       play('join')
       if (onSwitchRoom) onSwitchRoom(nextRoom)
       else setRoom(nextRoom)
@@ -466,7 +470,21 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
     } : null} />
   }, [playing, finished, room, match, myTurn, user?.id, guess, word, aim, power, timing, diceRoll, turnAlert, now, turnVoiceOff, t, snakesCanWalk, rollerName])
 
+  const roomMemeLang: Lang = isMemeLang(room.payload.memeLang) ? room.payload.memeLang : lang
+
+  async function saveMemeLang(nextLang: Lang) {
+    if (user?.id !== room.hostId || room.status !== 'lobby') return
+    setError('')
+    try {
+      const { room: next } = await api.updateRoomSettings(room.code, room.payload.roundsTotal ?? 1, nextLang)
+      setRoom(next)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not change meme images')
+    }
+  }
+
   return (
+    <ReactionLangProvider lang={room.payload.memeLang}>
     <GameShell title={title} onExit={() => void leave()} points={user?.points} gameId={room.game} clockOn={playing} finished={finished} score={Number((match.scores as Record<string, number> | undefined)?.[user?.id || ''] || 0)} focus={boardFocus} fit={boardFit} reactOn={false}>
       <section className={`${boardFit ? 'flex min-h-0 flex-1 flex-col gap-1.5' : `pt-2 ${boardFocus ? 'space-y-3' : 'space-y-4'}`}`}>
         {boardFocus ? (
@@ -546,6 +564,13 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
 
         {room.status === 'lobby' ? (
           <div className="sticky bottom-0 z-10 space-y-2 rounded-[18px] bg-[#f4e6cf]/95 py-2 md:static md:bg-transparent md:py-0">
+            {user?.id === room.hostId ? (
+              <MemeLangPicker value={roomMemeLang} onChange={(next) => void saveMemeLang(next)} />
+            ) : (
+              <p className="rounded-[14px] bg-white px-3 py-2 text-center text-sm font-extrabold text-[#594e60]">
+                Meme images: {memePackLabel(roomMemeLang)}
+              </p>
+            )}
             {user?.id === room.hostId ? (
               <button type="button" disabled={!enoughToStart} onClick={() => void start()} className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-base font-extrabold text-white disabled:opacity-50">
                 {enoughToStart ? `Start ${title}` : `Need ${minPlayers - room.players.length} more to start`}
@@ -640,6 +665,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
         ) : null}
       </section>
     </GameShell>
+    </ReactionLangProvider>
   )
 }
 

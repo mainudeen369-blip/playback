@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { useLanguage } from '../i18n/LanguageContext'
+import { useReactionLang } from '../reactions/ReactionLangContext'
 import { useReactions } from '../reactions/useReactions'
 import type { ReactionClip } from '../reactions/types'
 
@@ -81,8 +82,9 @@ export function PlayerReactDock({
   onReact: (payload: { emoji?: string; clipId?: string }) => void
   disabled?: boolean
 }) {
-  const { lang, t } = useLanguage()
-  const pack = useReactions(lang)
+  const { t } = useLanguage()
+  const packLang = useReactionLang()
+  const pack = useReactions(packLang)
   const clips = useMemo(() => packClipList(pack?.clips), [pack])
   const [openClips, setOpenClips] = useState(false)
 
@@ -175,8 +177,8 @@ export function useLocalReacts(options: {
   currentName?: string
   resetKey?: string | number
 }) {
-  const { lang } = useLanguage()
-  const pack = useReactions(lang)
+  const packLang = useReactionLang()
+  const pack = useReactions(packLang)
   const [reacts, setReacts] = useState<LiveReact[]>([])
   const seq = useRef(0)
   const last = useRef(0)

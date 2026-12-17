@@ -101,6 +101,7 @@ export type Room = {
     forfeitReason?: string
     roundResults?: Array<{ round: number; caught: boolean; awarded: number }>
     match?: Record<string, unknown>
+    memeLang?: string
     presence?: Record<string, unknown>
     reactSeq?: number
     reacts?: Array<{
@@ -138,15 +139,15 @@ export const api = {
   me: () => request<{ user: User }>('/api/me'),
   patchMe: (body: Record<string, string>) =>
     request<{ user: User }>('/api/me', { method: 'PATCH', body: JSON.stringify(body) }),
-  createRoom: (rounds = 1, game = 'raja-rani') =>
+  createRoom: (rounds = 1, game = 'raja-rani', memeLang?: string) =>
     request<{ room: Room }>('/api/rooms', {
       method: 'POST',
-      body: JSON.stringify({ rounds, game }),
+      body: JSON.stringify({ rounds, game, memeLang }),
     }),
-  updateRoomSettings: (code: string, rounds: number) =>
+  updateRoomSettings: (code: string, rounds?: number, memeLang?: string) =>
     request<{ room: Room }>(`/api/rooms/${code}/settings`, {
       method: 'PATCH',
-      body: JSON.stringify({ rounds }),
+      body: JSON.stringify({ rounds, memeLang }),
     }),
   joinRoom: (code: string) =>
     request<{ room: Room }>(`/api/rooms/${code}/join`, { method: 'POST' }),

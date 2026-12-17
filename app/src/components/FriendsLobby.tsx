@@ -6,6 +6,9 @@ import GameShell from '../games/GameShell'
 import { MATCH_MAX_PLAYERS, minPlayersFor } from '../games/matchLimits'
 import { readRoomCode } from '../lib/roomLink'
 import { play, unlockAudio } from '../lib/sound'
+import { useLanguage } from '../i18n/LanguageContext'
+import MemeLangPicker from './MemeLangPicker'
+import type { Lang } from '../i18n/translations'
 
 type Props = {
   onExit: () => void
@@ -23,24 +26,19 @@ export default function FriendsLobby({
   initialGame = 'raja-rani',
 }: Props) {
   const { user } = useAuth()
+  const { lang } = useLanguage()
   const [joinCode, setJoinCode] = useState(initialCode)
   const [game, setGame] = useState(initialGame)
+  const [memeLang, setMemeLang] = useState<Lang>(lang)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(
-    initialMode === 'create' || (initialMode === 'join' && initialCode.trim().length >= 4),
-  )
+  const [busy, setBusy] = useState(initialMode === 'join' && initialCode.trim().length >= 4)
   const [status, setStatus] = useState(
-    initialMode === 'create'
-      ? 'Creating your room…'
-      : initialMode === 'join' && initialCode.trim().length >= 4
-        ? 'Joining room…'
-        : '',
+    initialMode === 'join' && initialCode.trim().length >= 4 ? 'Joining room…' : '',
   )
   const minPlayers = minPlayersFor(game)
 
   useEffect(() => {
-    if (initialMode === 'create') void createAndEnter(initialGame)
-    else if (initialMode === 'join' && initialCode.trim().length >= 4) void joinAndEnter(initialCode)
+    if (initialMode === 'join' && initialCode.trim().length >= 4) void joinAndEnter(initialCode)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -49,7 +47,7 @@ export default function FriendsLobby({
     setError('')
     setStatus('Creating your room…')
     try {
-      const { room } = await api.createRoom(1, nextGame)
+      const { room } = await api.createRoom(1, nextGame, memeLang)
       play('join')
       setStatus(`Room ${room.code} ready — entering…`)
       onEnterRoom(room)
@@ -118,6 +116,8 @@ export default function FriendsLobby({
                 ))}
               </select>
             </label>
+
+            <MemeLangPicker value={memeLang} onChange={setMemeLang} disabled={busy} />
 
             <button
               type="button"

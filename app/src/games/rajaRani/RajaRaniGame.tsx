@@ -4,9 +4,12 @@ import { api, type Room } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import Leaderboard from '../../components/Leaderboard'
 import PlayerReactPanel, { type LiveReact, useLocalReacts } from '../../components/PlayerReact'
+import MemeLangPicker from '../../components/MemeLangPicker'
+import { ReactionLangProvider } from '../../reactions/ReactionLangContext'
+import { isMemeLang, memePackLabel } from '../../reactions/memeLang'
 import PointsPopup from '../../components/PointsPopup'
 import { useLanguage } from '../../i18n/LanguageContext'
-import { roleHint, roleLabel } from '../../i18n/translations'
+import { roleHint, roleLabel, type Lang } from '../../i18n/translations'
 import { listBoard, recordBoard, type BoardEntry } from '../../lib/leaderboard'
 import { copyRoomLink, readRoomCode, roomJoinUrl, shareRoomInvite } from '../../lib/roomLink'
 import { play, unlockAudio } from '../../lib/sound'
@@ -39,6 +42,7 @@ export default function RajaRaniGame({ onExit, initialRoom = null, onSwitchRoom 
   const [copied, setCopied] = useState(false)
   const [shareNote, setShareNote] = useState('')
   const [roundsTotal, setRoundsTotal] = useState(1)
+  const [memeLang, setMemeLang] = useState<Lang>(lang)
   const [localRound, setLocalRound] = useState(1)
   const [now, setNow] = useState(Date.now())
 
@@ -249,7 +253,7 @@ export default function RajaRaniGame({ onExit, initialRoom = null, onSwitchRoom 
   async function createOnline() {
     setError('')
     try {
-      const { room: next } = await api.createRoom()
+      const { room: next } = await api.createRoom(1, 'raja-rani', memeLang)
       setMode('online')
       applyOnlineRoom(next)
     } catch (err) {
@@ -321,7 +325,18 @@ export default function RajaRaniGame({ onExit, initialRoom = null, onSwitchRoom 
     setRoundsTotal(nextRounds)
     if (!room || user?.id !== room.hostId) return
     try {
-      const { room: next } = await api.updateRoomSettings(room.code, nextRounds)
+      const { room: next } = await api.updateRoomSettings(room.code, nextRounds, room.payload.memeLang)
+      applyOnlineRoom(next)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed')
+    }
+  }
+
+  async function saveMemeLang(nextLang: Lang) {
+    setMemeLang(nextLang)
+    if (!room || user?.id !== room.hostId) return
+    try {
+      const { room: next } = await api.updateRoomSettings(room.code, room.payload.roundsTotal ?? roundsTotal, nextLang)
       applyOnlineRoom(next)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed')
@@ -412,6 +427,7 @@ export default function RajaRaniGame({ onExit, initialRoom = null, onSwitchRoom 
   }
 
   return (
+    <ReactionLangProvider lang={mode === 'online' ? room?.payload.memeLang : undefined}>
     <div className="flex min-h-dvh justify-center bg-[#e8dcc8] sm:items-center sm:p-6 md:items-stretch md:p-6 lg:p-8">
       <PointsPopup points={popupPoints} label={t('plusPoints')} />
       <div className="relative flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#fff6e6_0%,#f4e6cf_55%,#ead7bc_100%)] text-[#211e37] sm:h-[min(860px,calc(100dvh-48px))] sm:rounded-[30px] sm:shadow-[0_24px_80px_#35263b33] sm:ring-1 sm:ring-[#211e3714] md:h-auto md:min-h-[calc(100dvh-3rem)] md:max-w-6xl md:overflow-visible md:rounded-[24px]">
@@ -447,6 +463,7 @@ export default function RajaRaniGame({ onExit, initialRoom = null, onSwitchRoom 
               <button type="button" onClick={() => setMode('local')} className="min-h-12 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-[#fff7e9]">
                 {t('localPassPlay')}
               </button>
+              <MemeLangPicker value={memeLang} onChange={setMemeLang} />
               <button type="button" onClick={() => void createOnline()} className="min-h-12 w-full rounded-[14px] bg-[#c2410c] text-sm font-extrabold text-white">
                 {t('createRoom')}
               </button>
@@ -632,9 +649,19 @@ export default function RajaRaniGame({ onExit, initialRoom = null, onSwitchRoom 
                     <p className="text-xs text-[#594e60]">Host sets how many Raja Rani rounds before the match ends.</p>
                   </>
                 ) : (
-                  <p className="text-xs text-[#594e60]">Host chose {room.payload.roundsTotal ?? 1} round(s).</p>
+                    <p className="text-xs text-[#594e60]">Host chose {room.payload.roundsTotal ?? 1} round(s).</p>
                 )}
               </div>
+              {user?.id === room.hostId ? (
+                <MemeLangPicker
+                  value={isMemeLang(room.payload.memeLang) ? room.payload.memeLang : memeLang}
+                  onChange={(next) => void saveMemeLang(next)}
+                />
+              ) : (
+                <p className="rounded-[14px] bg-white px-3 py-2 text-center text-sm font-extrabold text-[#594e60]">
+                  Meme images: {memePackLabel(isMemeLang(room.payload.memeLang) ? room.payload.memeLang : 'en')}
+                </p>
+              )}
               {user?.id === room.hostId ? (
                 <>
                   <button
@@ -908,5 +935,6 @@ export default function RajaRaniGame({ onExit, initialRoom = null, onSwitchRoom 
         )}
       </div>
     </div>
+    </ReactionLangProvider>
   )
 }
