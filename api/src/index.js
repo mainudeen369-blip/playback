@@ -79,6 +79,7 @@ app.get('/health', (_req, res) => {
     hasAdmin: Boolean(admin),
     adminIsAdmin: Boolean(admin?.is_admin),
     adminGuest: Boolean(admin?.is_guest),
+    clipCount: listReactionClips().length,
   })
 })
 

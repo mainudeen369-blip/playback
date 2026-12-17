@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const dataDir = path.resolve(__dirname, '../data')
 fs.mkdirSync(dataDir, { recursive: true })
-const dbPath = process.env.JSON_DB_PATH || path.join(dataDir, 'playback.json')
+export const dbPath = process.env.JSON_DB_PATH || path.join(dataDir, 'playback.json')
+fs.mkdirSync(path.dirname(dbPath), { recursive: true })
 
 const defaults = {
   default_language: 'en',

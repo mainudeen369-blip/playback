@@ -41,6 +41,9 @@ check('Tamil pack names Vadivelu', ta.actor.includes('Vadivelu'))
 
 const file = reactionFile(added.clip.id)
 check('media file exists on disk', Boolean(file?.filePath && fs.existsSync(file.filePath)))
+fs.unlinkSync(file.filePath)
+const restored = reactionFile(added.clip.id)
+check('clip bytes survive a missing media file', Boolean(restored?.filePath && fs.existsSync(restored.filePath)))
 
 const gone = removeReactionClip(added.clip.id)
 check('deletes the clip', gone.ok === true)

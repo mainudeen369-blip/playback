@@ -1,17 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api/client'
 import { useLanguage } from '../i18n/LanguageContext'
+import {
+  readAdminPack,
+  removeVaultClip,
+  restoreReactionVault,
+  saveVaultClip,
+  writeAdminPack,
+} from '../reactions/clipVault'
 import { invalidateReactions } from '../reactions/useReactions'
 import type { ReactionAction, ReactionClip, ReactionLangPack } from '../reactions/types'
 
 function mediaUrl(url: string) {
-  if (!url || url.startsWith('http')) return url
+  if (!url || url.startsWith('http') || url.startsWith('blob:')) return url
   return `${api.base}${url}`
 }
 
 export default function ReactionsAdmin() {
   const { lang } = useLanguage()
-  const [packLang, setPackLang] = useState<string>(lang)
+  const [packLang, setPackLangState] = useState<string>(() => readAdminPack(lang))
   const [packs, setPacks] = useState<ReactionLangPack[]>([])
   const [actions, setActions] = useState<ReactionAction[]>([])
   const [clips, setClips] = useState<ReactionClip[]>([])
@@ -19,7 +26,13 @@ export default function ReactionsAdmin() {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState('')
 
+  function setPackLang(next: string) {
+    setPackLangState(next)
+    writeAdminPack(next)
+  }
+
   async function reload() {
+    await restoreReactionVault()
     const data = await api.adminReactions()
     setPacks(data.packs || [])
     setActions(data.actions || [])
@@ -47,9 +60,18 @@ export default function ReactionsAdmin() {
     setNote('')
     setBusy(`${packLang}:${action}`)
     try {
-      await api.uploadReaction(packLang, action, file)
+      const result = await api.uploadReaction(packLang, action, file)
+      await saveVaultClip({
+        lang: packLang,
+        action,
+        mime: file.type || result.clip.mime,
+        originalName: file.name,
+        blob: file,
+      })
       invalidateReactions()
       await reload()
+      const saved = (await api.adminReactions()).clips?.some((clip) => clip.id === result.clip.id)
+      if (!saved) throw new Error('Upload did not stay on the server. Try again.')
       setNote(`Saved for ${actor?.actor || packLang}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed')
@@ -60,8 +82,10 @@ export default function ReactionsAdmin() {
 
   async function remove(id: string) {
     setError('')
+    const clip = clips.find((item) => item.id === id)
     try {
       await api.deleteReaction(id)
+      if (clip) await removeVaultClip(clip)
       invalidateReactions()
       await reload()
     } catch (err) {
@@ -72,8 +96,26 @@ export default function ReactionsAdmin() {
   async function move(id: string, lang: string) {
     setError('')
     setNote('')
+    const clip = clips.find((item) => item.id === id)
     try {
       await api.moveReaction(id, lang)
+      if (clip) {
+        await removeVaultClip(clip)
+        try {
+          const res = await fetch(mediaUrl(clip.url))
+          if (res.ok) {
+            await saveVaultClip({
+              lang,
+              action: clip.action || '',
+              mime: clip.mime,
+              originalName: clip.originalName || clip.id,
+              blob: await res.blob(),
+            })
+          }
+        } catch {
+          /* vault will refill on next reload */
+        }
+      }
       invalidateReactions()
       await reload()
       const pack = packs.find((p) => p.lang === lang)
@@ -92,16 +134,19 @@ export default function ReactionsAdmin() {
         It pops on that coin (or beside the dice). English Mr. Bean, Tamil Vadivelu / Goundamani, Hindi Johnny Lever — or any clip you pick.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        {packs.map((pack) => (
-          <button
-            key={pack.lang}
-            type="button"
-            onClick={() => setPackLang(pack.lang)}
-            className={`min-h-10 rounded-full px-3 text-xs font-extrabold ${packLang === pack.lang ? 'bg-[#211e37] text-white' : 'bg-white text-[#211e37] ring-1 ring-[#d7c4a4]'}`}
-          >
-            {pack.lang.toUpperCase()} · {pack.actor}
-          </button>
-        ))}
+        {packs.map((pack) => {
+          const count = clips.filter((clip) => clip.lang === pack.lang).length
+          return (
+            <button
+              key={pack.lang}
+              type="button"
+              onClick={() => setPackLang(pack.lang)}
+              className={`min-h-10 rounded-full px-3 text-xs font-extrabold ${packLang === pack.lang ? 'bg-[#211e37] text-white' : 'bg-white text-[#211e37] ring-1 ring-[#d7c4a4]'}`}
+            >
+              {pack.lang.toUpperCase()} · {pack.actor} ({count})
+            </button>
+          )
+        })}
       </div>
       {actor ? <p className="mt-2 text-xs font-semibold text-[#7c2d12]">{actor.hint}</p> : null}
       <p className="mt-1 text-[11px] text-[#594e60]">GIF / PNG / JPG / WEBP / MP4 / WEBM · under 6 MB. You can add up to 6 clips per action; one is picked at random.</p>

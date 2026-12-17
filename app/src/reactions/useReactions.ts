@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
+import { loadPackCache, packHasClips, savePackCache } from './clipVault'
 import type { ReactionPack } from './types'
 
 const cache = new Map<string, ReactionPack>()
@@ -26,15 +27,26 @@ export function useReactions(lang: string) {
   useEffect(() => {
     let live = true
     if (cache.has(lang)) setPack(cache.get(lang) || null)
-    api
-      .reactions(lang)
-      .then((next) => {
-        cache.set(lang, next)
-        if (live) setPack(next)
-      })
-      .catch(() => {
-        if (live && !cache.has(lang)) setPack(null)
-      })
+    void (async () => {
+      try {
+        const next = await api.reactions(lang)
+        if (packHasClips(next)) {
+          cache.set(lang, next)
+          void savePackCache(lang, next)
+          if (live) setPack(next)
+          return
+        }
+        const cached = await loadPackCache(lang)
+        const chosen = packHasClips(cached) ? cached : next
+        if (chosen) cache.set(lang, chosen)
+        if (live) setPack(chosen)
+      } catch {
+        const cached = await loadPackCache(lang).catch(() => null)
+        if (cached) cache.set(lang, cached)
+        if (live && cached) setPack(cached)
+        else if (live && !cache.has(lang)) setPack(null)
+      }
+    })()
     return () => {
       live = false
     }

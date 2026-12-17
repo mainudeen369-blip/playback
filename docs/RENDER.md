@@ -8,7 +8,7 @@
 - Socket.io online rooms work (service must stay reachable)  
 - One-click from GitHub  
 
-**Note (free plan):** the service **sleeps** after ~15 min idle — first request / join can take ~30–60s to wake. JSON file DB is **ephemeral** (redeploys wipe guest data). Fine for testing; not for production scale.
+**Note (free plan):** the service **sleeps** after ~15 min idle — first request / join can take ~30–60s to wake. JSON file DB is **ephemeral** (redeploys and sleep wipe guest data and reaction clips). Admin re-uploads saved clips from the browser vault when you open Admin again. Fine for testing; not for production scale.
 
 ## 1) Deploy API
 1. Sign up: https://dashboard.render.com  

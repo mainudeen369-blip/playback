@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, type User } from '../api/client'
+import { restoreReactionVault } from '../reactions/clipVault'
 
 const TOKEN_KEY = 'playback.token'
 const USER_KEY = 'playback.user'
@@ -68,6 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { user: next } = await api.me()
       setUser(next)
       writeCachedUser(next)
+      if (next.isAdmin) void restoreReactionVault().catch(() => undefined)
     } catch (err) {
       if (isAuthError(err)) {
         localStorage.removeItem(TOKEN_KEY)
@@ -90,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(TOKEN_KEY, token)
     writeCachedUser(next)
     setUser(next)
+    if (next.isAdmin) void restoreReactionVault().catch(() => undefined)
   }
 
   const value = useMemo<Ctx>(

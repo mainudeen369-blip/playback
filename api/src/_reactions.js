@@ -2,11 +2,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { nanoid } from 'nanoid'
-import { db } from './_db.js'
+import { db, dbPath } from './_db.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const mediaDir = path.join(__dirname, '../data/reactions')
+const mediaDir = path.join(path.dirname(dbPath), 'reactions')
+const legacyMediaDir = path.join(__dirname, '../data/reactions')
 fs.mkdirSync(mediaDir, { recursive: true })
+fs.mkdirSync(legacyMediaDir, { recursive: true })
 
 export const REACTION_PACKS = [
   {
@@ -220,6 +222,7 @@ export function addReactionClip({ lang, action, mime, buffer, originalName }) {
     filename,
     originalName: String(originalName || filename).slice(0, 180),
     createdAt: new Date().toISOString(),
+    data: buffer.toString('base64'),
   }
   rows().push(row)
   db.save()
@@ -245,18 +248,36 @@ export function removeReactionClip(id) {
   const row = list[idx]
   list.splice(idx, 1)
   db.save()
-  try {
-    fs.unlinkSync(path.join(mediaDir, row.filename))
-  } catch {
-    /* already gone */
+  for (const dir of [mediaDir, legacyMediaDir]) {
+    try {
+      fs.unlinkSync(path.join(dir, row.filename))
+    } catch {
+      /* already gone */
+    }
   }
   return { ok: true }
+}
+
+function clipPath(row) {
+  const primary = path.join(mediaDir, row.filename)
+  if (fs.existsSync(primary)) return primary
+  const legacy = path.join(legacyMediaDir, row.filename)
+  if (fs.existsSync(legacy)) return legacy
+  if (row.data) {
+    fs.writeFileSync(primary, Buffer.from(row.data, 'base64'))
+    return primary
+  }
+  return null
 }
 
 export function reactionFile(id) {
   const row = rows().find((item) => item.id === id)
   if (!row) return null
-  const filePath = path.join(mediaDir, row.filename)
-  if (!fs.existsSync(filePath)) return null
+  const filePath = clipPath(row)
+  if (!filePath) return null
+  if (!row.data && fs.existsSync(filePath)) {
+    row.data = fs.readFileSync(filePath).toString('base64')
+    db.save()
+  }
   return { ...row, filePath }
 }
