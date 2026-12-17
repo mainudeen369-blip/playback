@@ -191,6 +191,12 @@ export default function LudoGame({ onExit }: Props) {
     const captured = next.some((row, player) => player !== who && row.some((token, index) => token.pos === -1 && current[player][index].pos >= 0))
     const events: ReactionEvent[] = []
     if (from === -1) events.push({ kind: 'ludo.leave_home', playerId: String(who), tokenIndex: index, pos: 0 })
+    else {
+      const abs = absPath(who, dest)
+      if (abs != null && SAFE_ABS.has(abs)) {
+        events.push({ kind: 'ludo.star', playerId: String(who), tokenIndex: index, pos: dest })
+      }
+    }
     if (next[who][index].pos === 57) events.push({ kind: 'ludo.home', playerId: String(who), tokenIndex: index, pos: 57 })
     if (captured) {
       events.push({ kind: 'ludo.cut', playerId: String(who), tokenIndex: index, pos: dest })

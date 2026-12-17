@@ -72,6 +72,9 @@ function ludoDoMove(state, userId, index, prefix) {
   const extra = state.dice === 6
   const events = []
   if (leftHome) events.push({ kind: 'ludo.leave_home', playerId: userId, tokenIndex: index, pos: 0 })
+  else if (abs != null && SAFE_ABS.has(abs)) {
+    events.push({ kind: 'ludo.star', playerId: userId, tokenIndex: index, pos: tokens[index] })
+  }
   if (tokens[index] === 57) events.push({ kind: 'ludo.home', playerId: userId, tokenIndex: index, pos: 57 })
   if (victims.length) {
     events.push({ kind: 'ludo.cut', playerId: userId, tokenIndex: index, pos: tokens[index] })

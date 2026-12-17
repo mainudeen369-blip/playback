@@ -1,16 +1,21 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
+import { useAuth } from '../auth/AuthContext'
 import { useLanguage } from '../i18n/LanguageContext'
 import ReactionsAdmin from './ReactionsAdmin'
 
 export default function AdminPage({ onExit }: { onExit: () => void }) {
   const { t, options } = useLanguage()
+  const { user, login, loading } = useAuth()
   const [settings, setSettings] = useState<Record<string, string>>({})
   const [users, setUsers] = useState<Array<{ id: string; displayName: string; points: number; isGuest: boolean; isAdmin: boolean; preferredLang: string }>>([])
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
 
   useEffect(() => {
+    if (!user?.isAdmin) return
     void (async () => {
       try {
         const [s, u] = await Promise.all([api.adminSettings(), api.adminUsers()])
@@ -20,7 +25,7 @@ export default function AdminPage({ onExit }: { onExit: () => void }) {
         setError(err instanceof Error ? err.message : 'Failed to load admin')
       }
     })()
-  }, [])
+  }, [user?.isAdmin])
 
   async function save() {
     setError('')
@@ -44,7 +49,56 @@ export default function AdminPage({ onExit }: { onExit: () => void }) {
           <span className="w-16" />
         </div>
 
-        <section className="mt-4 space-y-3">
+        {!user?.isAdmin ? (
+          <form
+            className="mt-6 space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              setError('')
+              void login(username, password)
+                .then((next) => {
+                  if (!next?.isAdmin) setError('That account is not admin.')
+                })
+                .catch((err) => {
+                  setError(err instanceof Error ? err.message : 'Login failed')
+                })
+            }}
+          >
+            <h2 className="font-display text-lg font-extrabold">Upload comedy reactions</h2>
+            <p className="text-sm text-[#594e60]">
+              Log in with the admin account. Then each Ludo move — cut, new piece out, star, home — has its own GIF/image slot.
+            </p>
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold uppercase">{t('username')}</span>
+              <input
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username"
+                required
+                className="min-h-11 w-full rounded-xl border border-[#cbb896] bg-white px-3 text-sm"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold uppercase">{t('password')}</span>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                required
+                className="min-h-11 w-full rounded-xl border border-[#cbb896] bg-white px-3 text-sm"
+              />
+            </label>
+            <button type="submit" disabled={loading} className="min-h-11 w-full rounded-xl bg-[#211e37] text-sm font-extrabold text-white disabled:opacity-50">
+              {loading ? 'Signing in…' : t('login')}
+            </button>
+            {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
+          </form>
+        ) : (
+          <>
+        <ReactionsAdmin />
+
+        <section className="mt-8 space-y-3">
           <label className="block">
             <span className="mb-1 block text-xs font-bold uppercase">{t('defaultLanguage')}</span>
             <select
@@ -77,8 +131,6 @@ export default function AdminPage({ onExit }: { onExit: () => void }) {
           {error ? <p className="text-sm font-semibold text-[#b91c1c]">{error}</p> : null}
         </section>
 
-        <ReactionsAdmin />
-
         <section className="mt-6">
           <h2 className="font-display text-lg font-extrabold">{t('users')}</h2>
           <ul className="mt-2 space-y-2">
@@ -97,6 +149,8 @@ export default function AdminPage({ onExit }: { onExit: () => void }) {
             ))}
           </ul>
         </section>
+          </>
+        )}
       </div>
     </div>
   )

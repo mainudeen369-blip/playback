@@ -184,6 +184,7 @@ export default function App() {
         openFriends(mode)
       }}
       sessionBar={<SessionBar onAdmin={() => setScreen('admin')} />}
+      onAdmin={() => setScreen('admin')}
     />
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useAuth } from '../../auth/AuthContext'
 import CuriosityBanner from '../../components/CuriosityBanner'
 import GameThumb, { THUMB_KINDS } from '../../components/GameThumb'
 import { CATALOG, gameIdByName, type CatalogGame, type HomeGameId } from '../../games/catalog'
@@ -313,13 +314,16 @@ export default function App({
   onPlayGame,
   onPlayOnline,
   onOpenFriends,
+  onAdmin,
   sessionBar,
 }: {
   onPlayGame?: (id: HomeGameId) => void
   onPlayOnline?: (id: HomeGameId) => void
   onOpenFriends?: (mode?: 'menu' | 'create' | 'join', game?: HomeGameId) => void
+  onAdmin?: () => void
   sessionBar?: ReactNode
 }) {
+  const { user } = useAuth()
   const [tab, setTab] = useState<Tab>('Home')
   const [filter, setFilter] = useState('All')
   const [panel, setPanel] = useState<Panel | null>(null)
@@ -433,7 +437,25 @@ export default function App({
               <MultiplayerGames onPlayOnline={onPlayOnline} />
             </>
           )}
-          {tab === 'Profile' && <section className="space-y-3 rounded-[20px] bg-[#f5ead8] p-4"><Avatar large/><h2 className="font-display text-2xl font-extrabold">Guest Player</h2><p className="text-sm text-muted">You’re playing in preview mode. Your activity is available for this session only.</p><div className="rounded-xl bg-cream p-3 text-sm font-extrabold">Daily Challenge: {done ? 'Complete' : 'Not yet complete'}</div></section>}
+          {tab === 'Profile' && (
+            <section className="space-y-3 rounded-[20px] bg-[#f5ead8] p-4">
+              <Avatar large />
+              <h2 className="font-display text-2xl font-extrabold">{user?.displayName || 'Player'}</h2>
+              <p className="text-sm text-muted">
+                {user?.isAdmin ? 'Admin — upload a comedy clip for each Ludo move.' : 'Your name and points for this session.'}
+              </p>
+              {onAdmin ? (
+                <button
+                  type="button"
+                  onClick={onAdmin}
+                  className="min-h-12 w-full rounded-[14px] bg-[#211e37] text-sm font-extrabold text-white"
+                >
+                  Comedy reactions — upload clips
+                </button>
+              ) : null}
+              <div className="rounded-xl bg-cream p-3 text-sm font-extrabold">Daily Challenge: {done ? 'Complete' : 'Not yet complete'}</div>
+            </section>
+          )}
         </div>}
       </main>
 

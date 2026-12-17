@@ -57,7 +57,7 @@ export default function SessionBar({ onAdmin, compact = false }: Props) {
             </option>
           ))}
         </select>
-        {user.isAdmin && onAdmin ? (
+        {onAdmin ? (
           <button
             type="button"
             onClick={onAdmin}

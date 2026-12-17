@@ -8,7 +8,7 @@ type Ctx = {
   user: User | null
   loading: boolean
   ready: boolean
-  login: (username: string, password: string) => Promise<void>
+  login: (username: string, password: string) => Promise<User>
   register: (input: { username: string; password: string; displayName: string; email?: string; lang: string }) => Promise<void>
   guest: (displayName: string, lang: string) => Promise<void>
   logout: () => void
@@ -112,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
           const res = await api.login(username, password)
           await persist(res.token, res.user)
+          return res.user
         } finally {
           setLoading(false)
         }
