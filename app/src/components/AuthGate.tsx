@@ -7,7 +7,7 @@ import { play, unlockAudio } from '../lib/sound'
 export default function AuthGate() {
   const { guest, login, register, loading } = useAuth()
   const { lang, t } = useLanguage()
-  const [mode, setMode] = useState<'pick' | 'login' | 'register'>('pick')
+  const [mode, setMode] = useState<'pick' | 'login' | 'register' | 'admin'>('pick')
   const [guestName, setGuestName] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [username, setUsername] = useState('')
@@ -121,6 +121,17 @@ export default function AuthGate() {
             >
               {t('createAccount')}
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setUsername('admin')
+                setPassword('')
+                setMode('admin')
+              }}
+              className="min-h-12 w-full rounded-xl border border-dashed border-[#211e37] bg-[#fff9ef] text-sm font-extrabold"
+            >
+              {t('admin')} login
+            </button>
           </form>
         )}
 
@@ -129,13 +140,21 @@ export default function AuthGate() {
             className="mt-5 space-y-3"
             onSubmit={(e) => {
               e.preventDefault()
-              if (mode === 'login') void run(() => login(username, password))
-              else
-                void run(() =>
-                  register({ username, password, displayName: displayName || username, email, lang }),
-                )
+              if (mode === 'admin' || mode === 'login') {
+                void run(async () => {
+                  const next = await login(username, password)
+                  if (mode === 'admin' && !next.isAdmin) throw new Error('That is not the admin account.')
+                })
+                return
+              }
+              void run(() =>
+                register({ username, password, displayName: displayName || username, email, lang }),
+              )
             }}
           >
+            {mode === 'admin' ? (
+              <p className="text-sm font-semibold text-[#594e60]">Admin — upload reaction clips. Username is admin.</p>
+            ) : null}
             {mode === 'register' && (
               <label className="block">
                 <span className="mb-1 block text-xs font-bold uppercase">{t('displayName')}</span>
@@ -157,7 +176,7 @@ export default function AuthGate() {
               <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} className="min-h-11 w-full rounded-xl border border-[#cbb896] bg-white px-3 text-sm" />
             </label>
             <button type="submit" disabled={loading || apiOk === false} className="min-h-12 w-full rounded-xl bg-[#211e37] text-sm font-extrabold text-[#fff7e9] disabled:opacity-50">
-              {mode === 'login' ? t('login') : t('createAccount')}
+              {mode === 'admin' ? `${t('admin')} login` : mode === 'login' ? t('login') : t('createAccount')}
             </button>
             <button type="button" onClick={() => setMode('pick')} className="w-full text-sm font-bold text-[#594e60]">
               ← Back

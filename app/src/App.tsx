@@ -65,6 +65,10 @@ export default function App() {
   const [onlineGame, setOnlineGame] = useState<HomeGameId>('ludo')
 
   useEffect(() => {
+    if (user?.isAdmin) setScreen('admin')
+  }, [user?.id, user?.isAdmin])
+
+  useEffect(() => {
     if (!user) return
     const code = readJoinCodeFromUrl()
     if (!code) return
@@ -183,8 +187,8 @@ export default function App() {
         if (game) setFriendGame(game)
         openFriends(mode)
       }}
-      sessionBar={<SessionBar onAdmin={() => setScreen('admin')} />}
-      onAdmin={() => setScreen('admin')}
+      sessionBar={<SessionBar onAdmin={user.isAdmin ? () => setScreen('admin') : undefined} />}
+      onAdmin={user.isAdmin ? () => setScreen('admin') : undefined}
     />
   )
 }

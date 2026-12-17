@@ -444,7 +444,7 @@ export default function App({
               <p className="text-sm text-muted">
                 {user?.isAdmin ? 'Admin — upload a comedy clip for each Ludo move.' : 'Your name and points for this session.'}
               </p>
-              {onAdmin ? (
+              {user?.isAdmin && onAdmin ? (
                 <button
                   type="button"
                   onClick={onAdmin}
