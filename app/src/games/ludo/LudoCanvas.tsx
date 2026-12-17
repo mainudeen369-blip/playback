@@ -89,13 +89,13 @@ function drawPawn(
   const cy = y - bounce
   if (pickable) {
     ctx.beginPath()
-    ctx.fillStyle = `rgba(255, 248, 220, ${0.22 + pulse * 0.4})`
-    ctx.arc(x, cy, r * (1.28 + pulse * 0.16), 0, Math.PI * 2)
+    ctx.fillStyle = `rgba(255, 248, 180, ${0.42 + pulse * 0.4})`
+    ctx.arc(x, cy, r * (1.42 + pulse * 0.2), 0, Math.PI * 2)
     ctx.fill()
     ctx.beginPath()
-    ctx.strokeStyle = `rgba(255, 220, 120, ${0.55 + pulse * 0.4})`
-    ctx.lineWidth = Math.max(2, r * 0.12)
-    ctx.arc(x, cy, r * (1.12 + pulse * 0.08), 0, Math.PI * 2)
+    ctx.strokeStyle = `rgba(255, 196, 40, ${0.75 + pulse * 0.25})`
+    ctx.lineWidth = Math.max(3, r * 0.18)
+    ctx.arc(x, cy, r * (1.22 + pulse * 0.1), 0, Math.PI * 2)
     ctx.stroke()
   }
 

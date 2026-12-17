@@ -85,7 +85,7 @@ export default function LudoTable({
     const fit = () => {
       const diceH = diceBox.current?.offsetHeight || 112
       const diceW = diceBox.current?.offsetWidth || 120
-      const pad = 28
+      const pad = 20
       const wide = node.clientWidth >= 720
       const next = wide
         ? Math.max(180, Math.floor(Math.min(node.clientHeight - pad, node.clientWidth - diceW - 24)))
@@ -103,73 +103,67 @@ export default function LudoTable({
   const ids = playerIds?.length ? playerIds : seats.map((_, i) => String(i))
 
   return (
-    <div ref={slot} className="flex min-h-0 flex-1 flex-col items-center justify-center md:flex-row md:gap-6">
-      <div className="relative px-1 pt-3 pb-1" style={{ width: size + 8 }}>
-        <div className="relative" style={{ width: size, height: size }}>
-          <LudoCanvas fill tokens={tokens} turn={turn} canPick={canPick} onPick={onPick}>
-            <ReactionBurst fx={fx} board="ludo" playerIds={ids} />
-          </LudoCanvas>
-          {showCorners
-            ? seats.map((seat, index) => (
-                <div
-                  key={`${seat.name}-${index}`}
-                  className={`pointer-events-none absolute z-10 flex max-w-[46%] flex-col ${CORNER[index] || CORNER[index % 4]}`}
-                >
-                  <p
-                    className={`truncate rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm md:text-xs ${seat.active ? 'ring-2 ring-[#f59e0b]' : ''}`}
-                    style={{ background: COLORS[index] || COLORS[index % 4] }}
-                    title={seat.name}
-                  >
-                    {seat.you ? 'You · ' : ''}
-                    {seat.name}
-                  </p>
-                  <p className="px-1 text-[9px] font-bold text-[#5c3418] md:text-[10px]">{seat.home}/4</p>
-                </div>
-              ))
-            : null}
-          {alert && !celebration ? (
-            <div
-              role="alert"
-              className="pointer-events-none absolute inset-x-4 top-3 z-20 rounded-2xl border border-white/40 bg-[#211e37]/35 px-3 py-2 text-center shadow-[0_8px_20px_#211e3722] backdrop-blur-[2px]"
+    <div className="flex min-h-0 flex-1 flex-col gap-1">
+      {alert && !celebration ? (
+        <div role="status" className="flex shrink-0 items-center justify-center gap-2 rounded-[14px] bg-[#211e37] px-3 py-1.5 text-center">
+          <p className="font-display text-sm font-extrabold text-white md:text-base">{alert}</p>
+          {onMuteVoice ? (
+            <button
+              type="button"
+              onClick={onMuteVoice}
+              className="rounded-full bg-white/85 px-2.5 py-0.5 text-[10px] font-extrabold text-[#211e37]"
             >
-              <p className="font-display text-xl font-extrabold text-white drop-shadow-[0_1px_2px_#211e37]">{alert}</p>
-              {onMuteVoice ? (
-                <button
-                  type="button"
-                  onClick={onMuteVoice}
-                  className="pointer-events-auto mt-1 rounded-full bg-white/80 px-3 py-1 text-[11px] font-extrabold text-[#211e37]"
-                >
-                  {voiceOff ? voiceOffLabel : muteLabel}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-          {celebration ? (
-            <div className="absolute inset-0 z-30 flex items-center justify-center rounded-[18px] bg-[#211e37]/22 p-3">
-              <WinnerCelebration
-                compact
-                title={celebration.title}
-                detail={celebration.detail}
-                actionLabel={celebration.actionLabel}
-                onAction={celebration.onAction}
-                waiting={celebration.waiting}
-              />
-            </div>
+              {voiceOff ? voiceOffLabel : muteLabel}
+            </button>
           ) : null}
         </div>
-      </div>
-      <div className="flex shrink-0 flex-col items-center justify-center">
-        <div ref={diceBox} className="flex flex-col items-center justify-center gap-1">
-          {timer != null ? (
-            <p
-              className={`rounded-full px-3 py-0.5 text-xs font-extrabold ${timer <= 5 ? 'bg-[#9f1239] text-white' : 'bg-[#211e37] text-[#fff7e8]'}`}
-              aria-live="polite"
-            >
-              {timer}s {timerLabel}
-            </p>
-          ) : null}
-          <div className="grid grid-cols-[56px_auto_56px] items-start justify-center">
-            <span aria-hidden />
+      ) : null}
+      <div ref={slot} className="flex min-h-0 flex-1 flex-col items-center justify-center md:flex-row md:gap-6">
+        <div className="relative px-1 pt-1 pb-1" style={{ width: size + 8 }}>
+          <div className="relative" style={{ width: size, height: size }}>
+            <LudoCanvas fill tokens={tokens} turn={turn} canPick={canPick} onPick={onPick} />
+            {showCorners
+              ? seats.map((seat, index) => (
+                  <div
+                    key={`${seat.name}-${index}`}
+                    className={`pointer-events-none absolute z-10 flex max-w-[46%] flex-col ${CORNER[index] || CORNER[index % 4]}`}
+                  >
+                    <p
+                      className={`truncate rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm md:text-xs ${seat.active ? 'ring-2 ring-[#f59e0b]' : ''}`}
+                      style={{ background: COLORS[index] || COLORS[index % 4] }}
+                      title={seat.name}
+                    >
+                      {seat.name}
+                      {seat.you ? ' · you' : ''}
+                    </p>
+                    <p className="px-1 text-[9px] font-bold text-[#5c3418] md:text-[10px]">{seat.home}/4</p>
+                  </div>
+                ))
+              : null}
+            {celebration ? (
+              <div className="absolute inset-0 z-30 flex items-center justify-center rounded-[18px] bg-[#211e37]/22 p-3">
+                <WinnerCelebration
+                  compact
+                  title={celebration.title}
+                  detail={celebration.detail}
+                  actionLabel={celebration.actionLabel}
+                  onAction={celebration.onAction}
+                  waiting={celebration.waiting}
+                />
+              </div>
+            ) : null}
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-col items-center justify-center">
+          <div ref={diceBox} className="flex flex-col items-center justify-center gap-1">
+            {timer != null ? (
+              <p
+                className={`rounded-full px-3 py-0.5 text-xs font-extrabold ${timer <= 5 ? 'bg-[#9f1239] text-white' : 'bg-[#211e37] text-[#fff7e8]'}`}
+                aria-live="polite"
+              >
+                {timer}s {timerLabel}
+              </p>
+            ) : null}
             <Dice
               compact
               value={diceFace}
@@ -179,10 +173,10 @@ export default function LudoTable({
               disabled={!canRoll}
               hint={hint}
             />
-            <ReactionBurst fx={fx} anchor="dice" board="ludo" playerIds={ids} />
+            <ReactionBurst fx={fx} anchor="tray" board="ludo" playerIds={ids} />
           </div>
+          {footer}
         </div>
-        {footer}
       </div>
     </div>
   )

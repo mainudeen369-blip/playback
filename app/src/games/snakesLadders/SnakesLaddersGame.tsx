@@ -163,13 +163,11 @@ export default function SnakesLaddersGame({ onExit }: Props) {
             ))}
           </div>
           <p className="mt-3 text-center text-sm font-extrabold text-[#7c2d12]">{msg}</p>
-          <div className="mt-3 flex items-center justify-center gap-1 [perspective:520px]">
+          <div className="mt-3 flex flex-col items-center justify-center gap-1 [perspective:520px]">
             <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
-            <ReactionBurst fx={fx} anchor="dice" board="snakes" playerIds={['0', '1']} />
+            <ReactionBurst fx={fx} anchor="tray" board="snakes" playerIds={['0', '1']} />
           </div>
-          <SnakesCanvas positions={shown}>
-            <ReactionBurst fx={fx} board="snakes" playerIds={['0', '1']} />
-          </SnakesCanvas>
+          <SnakesCanvas positions={shown} />
           <p className="mt-2 text-center text-[11px] font-bold text-[#594e60]">Walk the squares. Ladders lift you up. Snakes slide you down.</p>
           {winner == null && (mode === 'friend' || turn === 0) && (
             <button

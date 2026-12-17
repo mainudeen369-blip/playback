@@ -160,3 +160,27 @@ export function walkCells(player: number, from: number, to: number, index: numbe
   }
   return steps
 }
+
+export function walkPositions(from: number, to: number): number[] {
+  if (from === to) return []
+  if (to === -1) return [-1]
+  const steps: number[] = []
+  let pos = from
+  if (pos === -1) {
+    steps.push(0)
+    pos = 0
+  }
+  const dir = to > pos ? 1 : -1
+  for (let next = pos + dir; dir > 0 ? next <= to : next >= to; next += dir) {
+    steps.push(next)
+  }
+  return steps
+}
+
+export function cloneLudoTokens(tokens: Array<Array<{ pos: number }>>) {
+  return tokens.map((row) => row.map((token) => ({ pos: token.pos })))
+}
+
+export function ludoTokensKey(tokens: Array<Array<{ pos: number }>>) {
+  return tokens.map((row) => row.map((token) => token.pos).join(',')).join('|')
+}

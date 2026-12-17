@@ -435,6 +435,35 @@
   animation: reaction-pop-dice 0.38s cubic-bezier(0.2, 1.4, 0.28, 1) both;
 }
 
+.reaction-tray {
+  display: flex;
+  width: min(100%, 280px);
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  border-radius: 16px;
+  background: #fff9ef;
+  padding: 6px 8px;
+  box-shadow: 0 6px 16px #211e3718;
+}
+
+.reaction-tray-pop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: reaction-pop-dice 0.38s cubic-bezier(0.2, 1.4, 0.28, 1) both;
+}
+
+.reaction-tray-close {
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: #211e37;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff7e8;
+}
+
 .reaction-bubble {
   display: flex;
   align-items: center;
@@ -454,8 +483,18 @@
   border-radius: 16px 16px 16px 6px;
 }
 
+.reaction-bubble-tray {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+}
+
 .reaction-emoji-dice {
   font-size: 28px;
+}
+
+.reaction-emoji-tray {
+  font-size: 30px;
 }
 
 .reaction-media {

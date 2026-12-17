@@ -36,19 +36,21 @@ export function packClipList(clips?: Record<string, ReactionClip[]>) {
 }
 
 export function PlayerReactStrip({ reacts }: { reacts: LiveReact[] }) {
+  const { t } = useLanguage()
   const [, setTick] = useState(0)
+  const [hidden, setHidden] = useState<number[]>([])
   useEffect(() => {
     if (!reacts.length) return
     const id = window.setInterval(() => setTick((n) => n + 1), 400)
     return () => window.clearInterval(id)
   }, [reacts.length])
 
-  const live = reacts.filter((item) => Date.now() - Number(item.at || 0) < 6500).slice(-4)
+  const live = reacts.filter((item) => Date.now() - Number(item.at || 0) < 6500 && !hidden.includes(item.seq)).slice(-4)
   if (!live.length) return <div className="h-9 shrink-0" aria-hidden />
   return (
     <div className="flex h-9 shrink-0 items-center justify-center gap-1.5 overflow-hidden px-1" aria-live="polite">
       {live.map((item) => (
-        <div key={item.seq} className="flex max-w-[46%] items-center gap-1 rounded-full bg-white/90 px-1.5 py-0.5 shadow-sm ring-1 ring-[#e6d9c6]">
+        <div key={item.seq} className="flex max-w-[40%] items-center gap-1 rounded-full bg-white/90 px-1.5 py-0.5 shadow-sm ring-1 ring-[#e6d9c6]">
           {item.clipUrl ? (
             item.mime?.startsWith('video/') ? (
               <video src={mediaUrl(item.clipUrl)} autoPlay muted playsInline className="h-7 w-7 rounded-full object-cover" />
@@ -61,6 +63,13 @@ export function PlayerReactStrip({ reacts }: { reacts: LiveReact[] }) {
           <span className="truncate text-[10px] font-extrabold text-[#211e37]">{item.name}</span>
         </div>
       ))}
+      <button
+        type="button"
+        className="shrink-0 rounded-full bg-[#211e37] px-2 py-1 text-[10px] font-extrabold text-white"
+        onClick={() => setHidden(reacts.map((item) => item.seq))}
+      >
+        {t('closeReact')}
+      </button>
     </div>
   )
 }
@@ -109,13 +118,16 @@ export function PlayerReactDock({
         ) : null}
       </div>
       {openClips && clips.length ? (
-        <div className="mt-1.5 flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="mt-1.5 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {clips.map((clip) => (
             <button
               key={clip.id}
               type="button"
               disabled={disabled}
-              onClick={() => onReact({ clipId: clip.id })}
+              onClick={() => {
+                onReact({ clipId: clip.id })
+                setOpenClips(false)
+              }}
               className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-[#e6d9c6] disabled:opacity-40"
               aria-label="Send reaction clip"
             >
@@ -126,6 +138,13 @@ export function PlayerReactDock({
               )}
             </button>
           ))}
+          <button
+            type="button"
+            className="h-9 shrink-0 rounded-full bg-[#211e37] px-3 text-[11px] font-extrabold text-white"
+            onClick={() => setOpenClips(false)}
+          >
+            {t('closeReact')}
+          </button>
         </div>
       ) : null}
     </div>

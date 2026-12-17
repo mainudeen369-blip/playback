@@ -12,6 +12,7 @@ import ReactionBurst from '../components/ReactionBurst'
 import WinnerCelebration from '../components/WinnerCelebration'
 import type { ReactionFx } from '../reactions/types'
 import LudoTable from './ludo/LudoTable'
+import useShownLudoTokens from './ludo/useShownLudoTokens'
 import { MATCH_MAX_PLAYERS, minPlayersFor } from './matchLimits'
 import Dice, { useDiceRoll } from './shared/Dice'
 import SnakesCanvas from './snakesLadders/SnakesCanvas'
@@ -131,7 +132,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
   // Only one legal coin to move: play it for the player after a short beat.
   const myTokensKey = user?.id ? JSON.stringify((match.tokens as Record<string, number[]> | undefined)?.[user.id] ?? null) : ''
   useEffect(() => {
-    if (room.game !== 'ludo' || !myTurn || !user?.id || match.dice == null) return
+    if (room.game !== 'ludo' || !myTurn || !user?.id || match.dice == null || diceRoll.phase !== 'idle') return
     const dice = Number(match.dice)
     const mine = (match.tokens as Record<string, number[]> | undefined)?.[user.id]
     if (!mine) return
@@ -153,7 +154,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
     }, 1100)
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [room.game, room.code, myTurn, match.dice, rollSeq, myTokensKey, user?.id])
+  }, [room.game, room.code, myTurn, match.dice, rollSeq, myTokensKey, user?.id, diceRoll.phase])
 
   useEffect(() => {
     if (room.game !== 'ludo' || room.status !== 'playing') {
@@ -183,14 +184,15 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
       setTurnAlert('')
       return
     }
-    const words = t('yourTurn')
+    const who = user?.displayName || 'You'
+    const words = `${who}, ${t('yourTurn')}`
     setTurnAlert(words)
     if (!wasMyTurn.current) {
       play('join')
       if (!turnVoiceOff) speak(words, lang)
     }
     wasMyTurn.current = true
-  }, [room.game, playing, myTurn, lang, t, turnVoiceOff])
+  }, [room.game, playing, myTurn, lang, t, turnVoiceOff, user?.displayName])
 
   function muteTurnVoice() {
     setTurnVoiceOff(true)
@@ -470,7 +472,18 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
           </div>
         ) : playing ? (
           <p className={`rounded-[16px] bg-[#fff3d1] px-3 text-center font-extrabold text-[#9A5B00] ${ludoFit ? 'py-1.5 text-xs' : 'py-2 text-sm'}`}>
-            {myTurn ? 'Your turn.' : `${turnName || 'Next player'} is playing.`} {String(match.message || '')}
+            {room.game === 'ludo'
+              ? diceRoll.phase !== 'idle'
+                ? `${myTurn ? user?.displayName || 'You' : turnName || 'Next player'} is rolling the dice.`
+                : match.dice != null
+                  ? `${myTurn ? user?.displayName || 'You' : turnName || 'Next player'} is moving a coin.`
+                  : myTurn
+                    ? `${user?.displayName || 'You'}, your turn. Roll the dice.`
+                    : `${turnName || 'Next player'} is playing.`
+              : myTurn
+                ? `${user?.displayName || 'You'}, your turn.`
+                : `${turnName || 'Next player'} is playing.`}{' '}
+            {String(match.message || '')}
           </p>
         ) : null}
 
@@ -639,6 +652,10 @@ function PlayBoard({
   const game = room.game
   const disabled = !myTurn || room.status !== 'playing'
   const names = Object.fromEntries(room.players.map((p) => [p.userId, p.displayName]))
+  const ludoTarget = room.players.map((p) =>
+    (((match.tokens || {}) as Record<string, number[]>)[p.userId] || [-1, -1, -1, -1]).map((pos) => ({ pos })),
+  )
+  const ludoShown = useShownLudoTokens(ludoTarget, `${room.code}-${room.status}`)
 
   if (game === 'finger-cricket') {
     const batter = match.batterId === userId
@@ -778,9 +795,7 @@ function PlayBoard({
     const positions = room.players.map((p) => Number(pos[p.userId] ?? 0))
     return (
       <div className="space-y-3 md:grid md:grid-cols-[minmax(0,1fr)_250px] md:items-start md:gap-5 md:space-y-0">
-        <SnakesCanvas positions={positions} roomy>
-          <ReactionBurst fx={(match.fx as ReactionFx | undefined) || null} board="snakes" playerIds={room.players.map((p) => p.userId)} />
-        </SnakesCanvas>
+        <SnakesCanvas positions={positions} roomy />
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3 md:block md:space-y-3">
             <div className="min-w-0 flex-1 space-y-1">
@@ -790,9 +805,9 @@ function PlayBoard({
                 </p>
               ))}
             </div>
-            <div className="flex shrink-0 items-center justify-center gap-1 [perspective:520px]">
+            <div className="flex shrink-0 flex-col items-center justify-center gap-1 [perspective:520px]">
               <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
-              <ReactionBurst fx={(match.fx as ReactionFx | undefined) || null} anchor="dice" board="snakes" playerIds={room.players.map((p) => p.userId)} />
+              <ReactionBurst fx={(match.fx as ReactionFx | undefined) || null} anchor="tray" board="snakes" playerIds={room.players.map((p) => p.userId)} />
             </div>
           </div>
           <p className="text-center text-xs font-bold text-[#594e60]">Ladders climb. Snakes slide. Land exactly on 100.</p>
@@ -806,11 +821,12 @@ function PlayBoard({
 
   if (game === 'ludo') {
     const tokens = (match.tokens || {}) as Record<string, number[]>
-    const boardTokens = room.players.map((p) => (tokens[p.userId] || [-1, -1, -1, -1]).map((pos) => ({ pos })))
     const turn = Math.max(0, room.players.findIndex((p) => p.userId === match.turnId))
     const dice = match.dice == null ? null : Number(match.dice)
+    const turnName = names[String(match.turnId)] || 'Next player'
+    const selfName = names[userId] || 'You'
     const canPick = (player: number, index: number) => {
-      if (!myTurn || dice == null) return false
+      if (!myTurn || dice == null || diceRoll.phase !== 'idle') return false
       if (room.players[player]?.userId !== userId) return false
       const pos = tokens[userId]?.[index]
       if (pos == null || pos === 57) return false
@@ -818,14 +834,26 @@ function PlayBoard({
       return pos + dice <= 57
     }
     const rollLeft = match.rollUntil ? Math.min(15, secondsLeft(Number(match.rollUntil), now)) : null
-    const canRoll = myTurn && dice == null && diceRoll.phase !== 'rolling' && room.status === 'playing'
+    const canRoll = myTurn && dice == null && diceRoll.phase === 'idle' && room.status === 'playing'
+    const status =
+      room.status === 'finished'
+        ? ''
+        : diceRoll.phase !== 'idle'
+          ? `${myTurn ? selfName : turnName} is rolling the dice`
+          : dice != null
+            ? `${myTurn ? selfName : turnName} is moving a coin`
+            : myTurn
+              ? `${selfName}, your turn. Roll the dice.`
+              : `${turnName} is playing`
     const hint = room.status === 'finished'
       ? ''
-      : !myTurn
-        ? `Waiting for ${names[String(match.turnId)] || 'next player'}`
-        : dice != null
-          ? `Rolled ${dice}. Tap a glowing token.`
-          : 'Tap the dice to roll. A 6 leaves the yard.'
+      : diceRoll.phase !== 'idle'
+        ? `${myTurn ? selfName : turnName} is rolling`
+        : !myTurn
+          ? `${turnName} is playing`
+          : dice != null
+            ? `${selfName} rolled ${dice}. Tap a glowing coin.`
+            : `${selfName}, tap the dice to roll.`
     return (
       <LudoTable
         seats={room.players.map((p) => ({
@@ -834,7 +862,7 @@ function PlayBoard({
           active: match.turnId === p.userId,
           you: p.userId === userId,
         }))}
-        tokens={boardTokens}
+        tokens={ludoShown}
         turn={turn}
         canPick={canPick}
         onPick={(index) => {
@@ -847,8 +875,8 @@ function PlayBoard({
           if (canRoll) rollDice()
         }}
         hint={hint}
-        alert={turnAlert}
-        timer={room.status === 'finished' ? null : rollLeft}
+        alert={status || turnAlert}
+        timer={room.status === 'finished' ? null : diceRoll.phase !== 'idle' ? null : rollLeft}
         timerLabel={dice != null ? 'to move' : 'to roll'}
         voiceOff={turnVoiceOff}
         muteLabel={muteLabel}

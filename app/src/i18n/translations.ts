@@ -76,6 +76,7 @@ const dict = {
     hintMantri: 'மந்திரி. அமைதியாக இருங்கள், ரகசியத்தை காப்பாற்றுங்கள்.',
     react: 'ரியாக்ஷன்',
     reactClips: 'படங்கள்',
+    closeReact: 'மூடு',
   },
   en: {
     appName: 'Playback',
@@ -146,6 +147,7 @@ const dict = {
     hintMantri: 'The minister. Stay calm and keep the secret.',
     react: 'React',
     reactClips: 'Clips',
+    closeReact: 'Close',
   },
   hi: {
     appName: 'प्लेबैक',
@@ -216,6 +218,7 @@ const dict = {
     hintMantri: 'मंत्री. शांत रहें और रहस्य रखें.',
     react: 'रिएक्ट',
     reactClips: 'क्लिप',
+    closeReact: 'बंद करें',
   },
 } as const
 

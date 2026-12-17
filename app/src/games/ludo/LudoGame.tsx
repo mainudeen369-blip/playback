@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAuth } from '../../auth/AuthContext'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { isTurnVoiceOff, play, setTurnVoiceOff, speak, stopSpeech, unlockAudio } from '../../lib/sound'
 import type { ReactionEvent, ReactionFx } from '../../reactions/types'
@@ -26,12 +27,14 @@ function wait(ms: number) {
 }
 
 export default function LudoGame({ onExit }: Props) {
+  const { user } = useAuth()
   const { lang, t } = useLanguage()
+  const myName = user?.displayName?.trim() || 'You'
   const [mode, setMode] = useState<PlayMode>('computer')
   const [turnAlert, setTurnAlert] = useState('')
   const [turnVoiceOff, setTurnVoiceOffState] = useState(() => isTurnVoiceOff())
   const lastTurn = useRef<number | null>(null)
-  const [names, setNames] = useState<[string, string]>(['You', 'Computer'])
+  const [names, setNames] = useState<[string, string]>([myName, 'Computer'])
   const [started, setStarted] = useState(false)
   const [round, setRound] = useState(0)
   const [tokens, setTokens] = useState(startTokens)
@@ -148,7 +151,7 @@ export default function LudoGame({ onExit }: Props) {
       return
     }
     if (n === 6) showFx([{ kind: 'ludo.six', playerId: String(who), at: 'dice' }])
-    setMsg(`${labels[who]} rolled ${n}. Tap a glowing token.`)
+    setMsg(`${labels[who]} rolled ${n}. Tap a glowing coin.`)
   }
 
   function roll() {
@@ -256,19 +259,24 @@ export default function LudoGame({ onExit }: Props) {
       setTurnAlert('')
       return
     }
+    const who = names[turn]
     const humanTurn = mode === 'friend' || turn === 0
+    const canMoveNow = dice != null && movable(turn, dice).length > 0
+    if (diceRoll.phase !== 'idle') setTurnAlert(`${who} is rolling the dice`)
+    else if (canMoveNow && busy) setTurnAlert(`${who} is moving a coin`)
+    else if (canMoveNow) setTurnAlert(`${who}, tap a glowing coin`)
+    else if (dice != null) setTurnAlert(`${who} rolled ${dice}. No coin can move.`)
+    else if (humanTurn) setTurnAlert(`${who}, ${t('yourTurn')}. Roll the dice.`)
+    else setTurnAlert(`${who} is playing`)
     if (!humanTurn) {
       lastTurn.current = turn
-      setTurnAlert('')
       return
     }
-    const words = t('yourTurn')
-    setTurnAlert(mode === 'friend' ? `${names[turn]} · ${words}` : words)
     if (lastTurn.current === turn) return
     lastTurn.current = turn
     play('join')
-    if (!turnVoiceOff) speak(words, lang)
-  }, [started, turn, winner, mode, names, lang, t, turnVoiceOff])
+    if (!turnVoiceOff) speak(`${who}, ${t('yourTurn')}`, lang)
+  }, [started, turn, winner, mode, names, lang, t, turnVoiceOff, dice, diceRoll.phase, busy, tokens])
 
   function muteTurnVoice() {
     setTurnVoiceOff(true)
@@ -331,11 +339,15 @@ export default function LudoGame({ onExit }: Props) {
             hint={
               winner != null
                 ? `${names[winner]} wins`
-                : dice != null && (mode === 'friend' || turn === 0)
-                  ? `Rolled ${dice}. Tap a glowing token.`
-                  : mode === 'computer' && turn === 1
-                    ? 'Computer is playing'
-                    : 'Tap the dice to roll. A 6 leaves the yard.'
+                : diceRoll.phase !== 'idle'
+                  ? `${names[turn]} is rolling`
+                  : dice != null && movable(turn, dice).length === 0
+                    ? `${names[turn]} rolled ${dice}. No move.`
+                    : dice != null
+                      ? `${names[turn]} rolled ${dice}. Tap a glowing coin.`
+                      : mode === 'computer' && turn === 1
+                        ? 'Computer is rolling next'
+                        : `${names[turn]}, tap the dice to roll.`
             }
             timer={winner == null && dice == null && rollUntil ? Math.min(15, Math.max(0, Math.ceil((rollUntil - now) / 1000))) : null}
             alert={turnAlert}
