@@ -135,7 +135,7 @@ function GameCard({ game, onClick }: { game: Game; onClick: () => void }) {
 function FeaturedSlider({ games, onOpen }: { games: Game[]; onOpen: (game: Game) => void }) {
   const scroller = useRef<HTMLDivElement>(null)
   const paused = useRef(false)
-  const drag = useRef({ active: false, moved: false, x: 0, left: 0 })
+  const drag = useRef({ active: false, dragging: false, moved: false, x: 0, left: 0, pointerId: -1 })
   const [held, setHeld] = useState(false)
 
   function stopAuto() {
@@ -209,28 +209,43 @@ function FeaturedSlider({ games, onOpen }: { games: Game[]; onOpen: (game: Game)
         aria-label="Featured games slider"
         onPointerDown={(event) => {
           stopAuto()
-          if (event.pointerType !== 'mouse') return
+          if (event.pointerType !== 'mouse' || event.button !== 0) return
           const el = scroller.current
           if (!el) return
-          drag.current = { active: true, moved: false, x: event.clientX, left: el.scrollLeft }
-          el.classList.add('is-dragging')
-          el.setPointerCapture(event.pointerId)
+          el.scrollTo({ left: el.scrollLeft, behavior: 'auto' })
+          drag.current = {
+            active: true,
+            dragging: false,
+            moved: false,
+            x: event.clientX,
+            left: el.scrollLeft,
+            pointerId: event.pointerId,
+          }
         }}
         onPointerMove={(event) => {
           const el = scroller.current
           if (!drag.current.active || !el) return
           const dx = event.clientX - drag.current.x
-          if (Math.abs(dx) > 6) drag.current.moved = true
+          if (!drag.current.dragging && Math.abs(dx) > 12) {
+            drag.current.dragging = true
+            drag.current.moved = true
+            el.classList.add('is-dragging')
+            el.setPointerCapture(event.pointerId)
+          }
+          if (!drag.current.dragging) return
           el.scrollLeft = drag.current.left - dx
         }}
         onPointerUp={(event) => {
           const el = scroller.current
           drag.current.active = false
+          drag.current.dragging = false
           el?.classList.remove('is-dragging')
           if (el?.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId)
         }}
         onPointerCancel={() => {
           drag.current.active = false
+          drag.current.dragging = false
+          drag.current.moved = false
           scroller.current?.classList.remove('is-dragging')
         }}
         onClickCapture={(event) => {

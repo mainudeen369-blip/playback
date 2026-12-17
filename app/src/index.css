@@ -296,6 +296,10 @@
   scroll-snap-align: start;
 }
 
+.featured-slide .card-invite {
+  cursor: pointer;
+}
+
 @media (min-width: 768px) {
   .featured-slider { gap: 16px; }
   .featured-slide { flex-basis: calc((100% - 32px) / 3); }
