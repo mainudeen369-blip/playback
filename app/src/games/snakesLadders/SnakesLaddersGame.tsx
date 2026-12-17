@@ -162,7 +162,7 @@ export default function SnakesLaddersGame({ onExit }: Props) {
             ))}
           </div>
           <p className="mt-3 text-center text-sm font-extrabold text-[#7c2d12]">{msg}</p>
-          <div className="relative mt-3 flex justify-center [perspective:520px]">
+          <div className="mt-3 flex items-center justify-center gap-1 [perspective:520px]">
             <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
             <ReactionBurst fx={fx} anchor="dice" board="snakes" playerIds={['0', '1']} />
           </div>

@@ -428,8 +428,7 @@
 }
 
 .reaction-pop-dice {
-  transform: translate(-50%, 0);
-  animation-name: reaction-pop-dice;
+  animation: reaction-pop-dice 0.38s cubic-bezier(0.2, 1.4, 0.28, 1) both;
 }
 
 .reaction-bubble {
@@ -443,6 +442,16 @@
   border: 3px solid #fff8e8;
   background: #211e37;
   box-shadow: 0 10px 22px #211e3766, 0 0 0 2px #f59e0b88;
+}
+
+.reaction-bubble-dice {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px 16px 16px 6px;
+}
+
+.reaction-emoji-dice {
+  font-size: 28px;
 }
 
 .reaction-media {
@@ -472,15 +481,15 @@
 @keyframes reaction-pop-dice {
   0% {
     opacity: 0;
-    transform: translate(-50%, 18%) scale(0.4) rotate(-8deg);
+    transform: translate(0, 10px) scale(0.4) rotate(-8deg);
   }
   22% {
     opacity: 1;
-    transform: translate(-50%, -6%) scale(1.1) rotate(3deg);
+    transform: translate(0, -4px) scale(1.08) rotate(3deg);
   }
   100% {
     opacity: 1;
-    transform: translate(-50%, 0) scale(1) rotate(0deg);
+    transform: translate(0, 0) scale(1) rotate(0deg);
   }
 }
 

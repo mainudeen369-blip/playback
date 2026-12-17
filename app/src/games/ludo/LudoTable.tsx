@@ -168,7 +168,8 @@ export default function LudoTable({
               {timer}s {timerLabel}
             </p>
           ) : null}
-          <div className="relative">
+          <div className="grid grid-cols-[56px_auto_56px] items-start justify-center">
+            <span aria-hidden />
             <Dice
               compact
               value={diceFace}

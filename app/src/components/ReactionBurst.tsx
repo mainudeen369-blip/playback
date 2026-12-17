@@ -57,13 +57,13 @@ function Bubble({ pop, lang, board, playerIds, anchor }: { pop: Pop; lang: strin
   const clip = pop.clip
   const isVideo = Boolean(clip && clip.mime.startsWith('video/'))
   const caption = pop.action?.caption?.[lang] || pop.action?.caption?.en || ''
-  const style = anchor === 'dice' ? { left: '50%', top: '8%' } : pieceStyle(pop.event, playerIds, board)
+  const style = anchor === 'dice' ? undefined : pieceStyle(pop.event, playerIds, board)
   return (
     <div
-      className={`reaction-pop pointer-events-none absolute z-40 ${anchor === 'dice' ? 'reaction-pop-dice' : ''}`}
+      className={`pointer-events-none z-40 ${anchor === 'dice' ? 'reaction-pop-dice relative' : 'reaction-pop absolute'}`}
       style={{ ...style, animationDelay: `${pop.delay}ms` }}
     >
-      <div className="reaction-bubble">
+      <div className={`reaction-bubble ${anchor === 'dice' ? 'reaction-bubble-dice' : ''}`}>
         {clip ? (
           isVideo ? (
             <video src={mediaUrl(clip.url)} autoPlay muted playsInline loop={false} className="reaction-media" />
@@ -71,7 +71,7 @@ function Bubble({ pop, lang, board, playerIds, anchor }: { pop: Pop; lang: strin
             <img src={mediaUrl(clip.url)} alt="" className="reaction-media" />
           )
         ) : (
-          <span className="reaction-emoji">{pop.action?.fallback || '😂'}</span>
+          <span className={`reaction-emoji ${anchor === 'dice' ? 'reaction-emoji-dice' : ''}`}>{pop.action?.fallback || '😂'}</span>
         )}
       </div>
       {caption ? <p className="reaction-caption">{caption}</p> : null}
@@ -106,7 +106,19 @@ export default function ReactionBurst({ fx, anchor = 'board', board = 'ludo', pl
     return () => window.clearTimeout(timer)
   }, [fx, anchor, pack, actions])
 
-  if (!pops.length) return null
+  if (!pops.length) {
+    if (anchor === 'dice') return <div className="h-[72px] w-[56px] shrink-0" aria-hidden />
+    return null
+  }
+  if (anchor === 'dice') {
+    return (
+      <div className="pointer-events-none flex h-[72px] w-[56px] shrink-0 flex-col items-center justify-start overflow-visible pt-3">
+        {pops.map((pop) => (
+          <Bubble key={pop.key} pop={pop} lang={lang} board={board} playerIds={playerIds} anchor={anchor} />
+        ))}
+      </div>
+    )
+  }
   return (
     <div className="pointer-events-none absolute inset-0 overflow-visible">
       {pops.map((pop) => (

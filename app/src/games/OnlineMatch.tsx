@@ -772,7 +772,7 @@ function PlayBoard({
                 </p>
               ))}
             </div>
-            <div className="relative flex shrink-0 justify-center [perspective:520px]">
+            <div className="flex shrink-0 items-center justify-center gap-1 [perspective:520px]">
               <Dice value={diceRoll.face} rolling={diceRoll.phase === 'rolling'} landing={diceRoll.phase === 'landing'} />
               <ReactionBurst fx={(match.fx as ReactionFx | undefined) || null} anchor="dice" board="snakes" playerIds={room.players.map((p) => p.userId)} />
             </div>
