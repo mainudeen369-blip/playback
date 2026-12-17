@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../auth/AuthContext'
 import { play, unlockAudio } from '../../lib/sound'
 import type { ReactionEvent, ReactionFx } from '../../reactions/types'
+import { clearLocalMatch, readLocalMatch, writeLocalMatch } from '../../lib/playSession'
 import GameShell from '../GameShell'
 import { useDiceRoll } from '../shared/Dice'
 import { ModeSetup, type PlayMode } from '../shared/kit'
@@ -18,23 +19,41 @@ function wait(ms: number) {
 export default function SnakesLaddersGame({ onExit }: Props) {
   const { user } = useAuth()
   const myName = user?.displayName?.trim() || 'You'
-  const [mode, setMode] = useState<PlayMode>('computer')
-  const [names, setNames] = useState<[string, string]>([myName, 'Computer'])
-  const [started, setStarted] = useState(false)
-  const [round, setRound] = useState(0)
-  const [pos, setPos] = useState([0, 0])
-  const [shown, setShown] = useState([0, 0])
-  const [turn, setTurn] = useState(0)
+  const boot = useRef(
+    readLocalMatch<{
+      started: boolean
+      mode: PlayMode
+      names: [string, string]
+      pos: number[]
+      shown: number[]
+      turn: number
+      round: number
+      msg: string
+    }>('snakes-ladders'),
+  ).current
+  const saved = boot?.started ? boot : null
+  const [mode, setMode] = useState<PlayMode>(saved?.mode || 'computer')
+  const [names, setNames] = useState<[string, string]>(saved?.names || [myName, 'Computer'])
+  const [started, setStarted] = useState(Boolean(saved))
+  const [round, setRound] = useState(saved?.round || 0)
+  const [pos, setPos] = useState(() => saved?.pos || [0, 0])
+  const [shown, setShown] = useState(() => saved?.shown || saved?.pos || [0, 0])
+  const [turn, setTurn] = useState(saved?.turn || 0)
   const [busy, setBusy] = useState(false)
   const [paused, setPaused] = useState(false)
   const [rolled, setRolled] = useState<number | null>(null)
-  const [msg, setMsg] = useState('Tap the dice. Exact 100 wins.')
+  const [msg, setMsg] = useState(saved?.msg || 'Tap the dice. Exact 100 wins.')
   const diceRoll = useDiceRoll()
   const [fx, setFx] = useState<ReactionFx | null>(null)
   const fxSeq = useRef(0)
   const live = useRef({ pos, turn, names, mode, busy })
   live.current = { pos, turn, names, mode, busy }
   const winner = pos[0] === 100 ? 0 : pos[1] === 100 ? 1 : null
+
+  useEffect(() => {
+    if (!started) return
+    writeLocalMatch('snakes-ladders', { started: true, mode, names, pos, shown, turn, round, msg })
+  }, [started, mode, names, pos, shown, turn, round, msg])
 
   function start() {
     unlockAudio()
@@ -181,7 +200,10 @@ export default function SnakesLaddersGame({ onExit }: Props) {
   return (
     <GameShell
       title="Snakes & Ladders"
-      onExit={onExit}
+      onExit={() => {
+        clearLocalMatch('snakes-ladders')
+        onExit()
+      }}
       points={pos[0]}
       pointsLabel="sq"
       gameId="snakes-ladders"

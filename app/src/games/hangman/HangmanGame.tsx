@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { clearLocalMatch, readLocalMatch, writeLocalMatch } from '../../lib/playSession'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
 import { randomPick, ResultBanner } from '../shared/kit'
@@ -10,18 +11,25 @@ const KEYS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 const MAX = 6
 
 export default function HangmanGame({ onExit }: Props) {
-  const [lang, setLang] = useState<Lang>('en')
-  const [started, setStarted] = useState(false)
-  const [word, setWord] = useState('')
-  const [hint, setHint] = useState('')
-  const [tamil, setTamil] = useState('')
-  const [guessed, setGuessed] = useState<string[]>([])
-  const [misses, setMisses] = useState(0)
-  const [round, setRound] = useState(0)
+  const boot = useRef(readLocalMatch<{ started: boolean; lang: Lang; word: string; hint: string; tamil: string; guessed: string[]; misses: number; round: number }>('hangman')).current
+  const saved = boot?.started ? boot : null
+  const [lang, setLang] = useState<Lang>(saved?.lang || 'en')
+  const [started, setStarted] = useState(Boolean(saved))
+  const [word, setWord] = useState(saved?.word || '')
+  const [hint, setHint] = useState(saved?.hint || '')
+  const [tamil, setTamil] = useState(saved?.tamil || '')
+  const [guessed, setGuessed] = useState<string[]>(() => saved?.guessed || [])
+  const [misses, setMisses] = useState(saved?.misses || 0)
+  const [round, setRound] = useState(saved?.round || 0)
 
   const shown = useMemo(() => word.split('').map((ch) => (guessed.includes(ch) ? ch : '_')).join(' '), [word, guessed])
   const won = word !== '' && word.split('').every((ch) => guessed.includes(ch))
   const lost = misses >= MAX
+
+  useEffect(() => {
+    if (!started) return
+    writeLocalMatch('hangman', { started: true, lang, word, hint, tamil, guessed, misses, round })
+  }, [started, lang, word, hint, tamil, guessed, misses, round])
 
   function start(nextLang = lang) {
     unlockAudio()
@@ -51,7 +59,7 @@ export default function HangmanGame({ onExit }: Props) {
   }, [won, lost])
 
   return (
-    <GameShell title="Hangman" onExit={onExit} points={MAX - misses} pointsLabel="lives" gameId="hangman" clockOn={started} finished={won || lost} score={won ? MAX - misses : 0} round={round}>
+    <GameShell title="Hangman" onExit={() => { clearLocalMatch('hangman'); onExit() }} points={MAX - misses} pointsLabel="lives" gameId="hangman" clockOn={started} finished={won || lost} score={won ? MAX - misses : 0} round={round}>
       {!started ? (
         <div className="space-y-3 pt-3">
           <p className="text-sm font-bold">Guess the word. Tamil mode uses playground spellings we wrote ourselves.</p>

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import BurstFX from '../../components/BurstFX'
+import { clearLocalMatch, readLocalMatch, writeLocalMatch } from '../../lib/playSession'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
 import { ResultBanner } from '../shared/kit'
@@ -11,23 +12,43 @@ type Mode = 'friend' | 'computer'
 
 const FINGERS = [1, 2, 3, 4, 5, 6] as const
 
+type FingerSave = {
+  started: boolean
+  mode: Mode
+  names: string[]
+  wicketsAllowed: number
+  oversLimit: number
+  phase: Phase
+  innings: 1 | 2
+  batter: number
+  scores: number[]
+  wickets: number[]
+  balls: number
+  target: number | null
+  lastMsg: string
+  winner: string | null
+  round: number
+}
+
 export default function FingerCricketGame({ onExit }: Props) {
-  const [mode, setMode] = useState<Mode>('computer')
-  const [names, setNames] = useState(['You', 'Computer'])
-  const [wicketsAllowed, setWicketsAllowed] = useState(2)
-  const [oversLimit, setOversLimit] = useState(0) // 0 = unlimited
-  const [phase, setPhase] = useState<Phase>('setup')
-  const [innings, setInnings] = useState<1 | 2>(1)
-  const [batter, setBatter] = useState(0)
-  const [scores, setScores] = useState([0, 0])
-  const [wickets, setWickets] = useState([0, 0])
-  const [balls, setBalls] = useState(0)
-  const [target, setTarget] = useState<number | null>(null)
+  const boot = useRef(readLocalMatch<FingerSave>('finger-cricket')).current
+  const saved = boot?.started && boot.phase !== 'setup' ? boot : null
+  const [mode, setMode] = useState<Mode>(saved?.mode || 'computer')
+  const [names, setNames] = useState(saved?.names || ['You', 'Computer'])
+  const [wicketsAllowed, setWicketsAllowed] = useState(saved?.wicketsAllowed || 2)
+  const [oversLimit, setOversLimit] = useState(saved?.oversLimit || 0) // 0 = unlimited
+  const [phase, setPhase] = useState<Phase>(saved?.phase || 'setup')
+  const [innings, setInnings] = useState<1 | 2>(saved?.innings || 1)
+  const [batter, setBatter] = useState(saved?.batter || 0)
+  const [scores, setScores] = useState(() => saved?.scores || [0, 0])
+  const [wickets, setWickets] = useState(() => saved?.wickets || [0, 0])
+  const [balls, setBalls] = useState(saved?.balls || 0)
+  const [target, setTarget] = useState<number | null>(saved?.target ?? null)
   const [batPick, setBatPick] = useState<number | null>(null)
   const [bowlPick, setBowlPick] = useState<number | null>(null)
-  const [lastMsg, setLastMsg] = useState('')
-  const [winner, setWinner] = useState<string | null>(null)
-  const [round, setRound] = useState(0)
+  const [lastMsg, setLastMsg] = useState(saved?.lastMsg || '')
+  const [winner, setWinner] = useState<string | null>(saved?.winner ?? null)
+  const [round, setRound] = useState(saved?.round || 0)
   const [burst, setBurst] = useState<{ key: number; kind: 'win' | 'score' | 'out' } | null>(null)
   const [shake, setShake] = useState(false)
 
@@ -35,6 +56,27 @@ export default function FingerCricketGame({ onExit }: Props) {
   const maxBalls = oversLimit > 0 ? oversLimit * 6 : Infinity
   const isCpuBowler = mode === 'computer' && bowler === 1
   const isCpuBatter = mode === 'computer' && batter === 1
+
+  useEffect(() => {
+    if (phase === 'setup') return
+    writeLocalMatch('finger-cricket', {
+      started: true,
+      mode,
+      names,
+      wicketsAllowed,
+      oversLimit,
+      phase,
+      innings,
+      batter,
+      scores,
+      wickets,
+      balls,
+      target,
+      lastMsg,
+      winner,
+      round,
+    })
+  }, [phase, mode, names, wicketsAllowed, oversLimit, innings, batter, scores, wickets, balls, target, lastMsg, winner, round])
 
   useEffect(() => {
     setNames((prev) => [prev[0] || 'You', mode === 'computer' ? 'Computer' : prev[1] === 'Computer' ? 'Friend' : prev[1]])
@@ -165,7 +207,7 @@ export default function FingerCricketGame({ onExit }: Props) {
   }
 
   return (
-    <GameShell title="Finger Cricket" onExit={onExit} gameId="finger-cricket" clockOn={phase !== 'setup'} finished={phase === 'match-end'} score={scores[0]} round={round}>
+    <GameShell title="Finger Cricket" onExit={() => { clearLocalMatch('finger-cricket'); onExit() }} gameId="finger-cricket" clockOn={phase !== 'setup'} finished={phase === 'match-end'} score={scores[0]} round={round}>
       <section className={`relative space-y-4 pt-2 ${shake ? 'screen-shake' : ''}`}>
         <BurstFX trigger={burst?.key ?? null} kind={burst?.kind ?? 'spark'} />
         {phase === 'setup' && (

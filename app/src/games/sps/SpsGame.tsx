@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { clearLocalMatch, readLocalMatch, writeLocalMatch } from '../../lib/playSession'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
 import { ModeSetup, ResultBanner, randomPick, type PlayMode } from '../shared/kit'
@@ -11,16 +12,23 @@ const LABEL: Record<Throw, string> = { stone: 'Stone', paper: 'Paper', scissors:
 const BEATS: Record<Throw, Throw> = { stone: 'scissors', paper: 'stone', scissors: 'paper' }
 
 export default function SpsGame({ onExit }: Props) {
-  const [mode, setMode] = useState<PlayMode>('computer')
-  const [names, setNames] = useState<[string, string]>(['You', 'Computer'])
-  const [started, setStarted] = useState(false)
-  const [roundNo, setRoundNo] = useState(0)
-  const [turn, setTurn] = useState(0)
-  const [picks, setPicks] = useState<[Throw | null, Throw | null]>([null, null])
-  const [scores, setScores] = useState([0, 0])
-  const [msg, setMsg] = useState('')
-  const [round, setRound] = useState(1)
+  const boot = useRef(readLocalMatch<{ started: boolean; mode: PlayMode; names: [string, string]; roundNo: number; turn: number; picks: [Throw | null, Throw | null]; scores: number[]; msg: string; round: number }>('sps')).current
+  const saved = boot?.started ? boot : null
+  const [mode, setMode] = useState<PlayMode>(saved?.mode || 'computer')
+  const [names, setNames] = useState<[string, string]>(saved?.names || ['You', 'Computer'])
+  const [started, setStarted] = useState(Boolean(saved))
+  const [roundNo, setRoundNo] = useState(saved?.roundNo || 0)
+  const [turn, setTurn] = useState(saved?.turn || 0)
+  const [picks, setPicks] = useState<[Throw | null, Throw | null]>(() => saved?.picks || [null, null])
+  const [scores, setScores] = useState(() => saved?.scores || [0, 0])
+  const [msg, setMsg] = useState(saved?.msg || '')
+  const [round, setRound] = useState(saved?.round || 1)
   const done = round > 5
+
+  useEffect(() => {
+    if (!started) return
+    writeLocalMatch('sps', { started: true, mode, names, roundNo, turn, picks, scores, msg, round })
+  }, [started, mode, names, roundNo, turn, picks, scores, msg, round])
 
   function start() {
     unlockAudio()
@@ -73,7 +81,7 @@ export default function SpsGame({ onExit }: Props) {
   const reveal = mode === 'computer' || picks[1] != null || done
 
   return (
-    <GameShell title="Stone Paper Scissors" onExit={onExit} points={scores[0]} gameId="sps" clockOn={started} finished={started && done} score={scores[0]} round={roundNo}>
+    <GameShell title="Stone Paper Scissors" onExit={() => { clearLocalMatch('sps'); onExit() }} points={scores[0]} gameId="sps" clockOn={started} finished={started && done} score={scores[0]} round={roundNo}>
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (

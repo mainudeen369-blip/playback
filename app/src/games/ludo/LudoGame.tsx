@@ -6,6 +6,7 @@ import type { ReactionEvent, ReactionFx } from '../../reactions/types'
 import GameShell from '../GameShell'
 import { useDiceRoll } from '../shared/Dice'
 import { ModeSetup, type PlayMode } from '../shared/kit'
+import { clearLocalMatch, readLocalMatch, writeLocalMatch } from '../../lib/playSession'
 import { SAFE_ABS, absPath } from './board'
 import LudoTable from './LudoTable'
 
@@ -18,6 +19,19 @@ const HOLD_RESULT_MS = 1400
 const COMPUTER_THINK_MS = 1700
 
 type Token = { pos: number }
+
+type LudoSave = {
+  started: boolean
+  mode: PlayMode
+  names: [string, string]
+  tokens: Token[][]
+  turn: number
+  dice: number | null
+  sixes: number
+  walkReady: boolean
+  round: number
+  msg: string
+}
 
 function startTokens(): Token[][] {
   return [
@@ -34,22 +48,24 @@ export default function LudoGame({ onExit }: Props) {
   const { user } = useAuth()
   const { lang, t } = useLanguage()
   const myName = user?.displayName?.trim() || 'You'
-  const [mode, setMode] = useState<PlayMode>('computer')
+  const saved = useRef(readLocalMatch<LudoSave>('ludo'))
+  const boot = saved.current?.started ? saved.current : null
+  const [mode, setMode] = useState<PlayMode>(boot?.mode || 'computer')
   const [turnAlert, setTurnAlert] = useState('')
   const [turnVoiceOff, setTurnVoiceOffState] = useState(() => isTurnVoiceOff())
-  const lastTurn = useRef<number | null>(null)
-  const [names, setNames] = useState<[string, string]>([myName, 'Computer'])
-  const [started, setStarted] = useState(false)
-  const [round, setRound] = useState(0)
-  const [tokens, setTokens] = useState(startTokens)
-  const [shown, setShown] = useState(startTokens)
-  const [turn, setTurn] = useState(0)
-  const [dice, setDice] = useState<number | null>(null)
-  const [sixes, setSixes] = useState(0)
+  const lastTurn = useRef<number | null>(boot ? boot.turn : null)
+  const [names, setNames] = useState<[string, string]>(boot?.names || [myName, 'Computer'])
+  const [started, setStarted] = useState(Boolean(boot))
+  const [round, setRound] = useState(boot?.round || 0)
+  const [tokens, setTokens] = useState(() => boot?.tokens || startTokens())
+  const [shown, setShown] = useState(() => boot?.tokens || startTokens())
+  const [turn, setTurn] = useState(boot?.turn || 0)
+  const [dice, setDice] = useState<number | null>(boot?.dice ?? null)
+  const [sixes, setSixes] = useState(boot?.sixes || 0)
   const [busy, setBusy] = useState(false)
-  const [walkReady, setWalkReady] = useState(false)
-  const [msg, setMsg] = useState('Roll. A 6 leaves the yard.')
-  const [rollUntil, setRollUntil] = useState(0)
+  const [walkReady, setWalkReady] = useState(Boolean(boot?.dice != null && boot?.walkReady))
+  const [msg, setMsg] = useState(boot?.msg || 'Roll. A 6 leaves the yard.')
+  const [rollUntil, setRollUntil] = useState(() => (boot ? (boot.dice == null ? Date.now() + ROLL_MS : 0) : 0))
   const [now, setNow] = useState(Date.now())
   const diceRoll = useDiceRoll()
   const [fx, setFx] = useState<ReactionFx | null>(null)
@@ -59,6 +75,15 @@ export default function LudoGame({ onExit }: Props) {
   live.current = { tokens, turn, dice, sixes, names, mode, busy, walkReady }
   const homeCount = (p: number) => tokens[p].filter((t) => t.pos === 57).length
   const winner = homeCount(0) === 4 ? 0 : homeCount(1) === 4 ? 1 : null
+
+  useEffect(() => {
+    if (boot?.dice != null) diceRoll.show(boot.dice)
+  }, [])
+
+  useEffect(() => {
+    if (!started) return
+    writeLocalMatch('ludo', { started: true, mode, names, tokens, turn, dice, sixes, walkReady, round, msg })
+  }, [started, mode, names, tokens, turn, dice, sixes, walkReady, round, msg])
 
   function start() {
     unlockAudio()
@@ -290,6 +315,7 @@ export default function LudoGame({ onExit }: Props) {
     if (diceRoll.phase !== 'idle') setTurnAlert(`${who} rolling`)
     else if (canMoveNow && busy) setTurnAlert(`${who} moving`)
     else if (canMoveNow && !walkReady) setTurnAlert(`${who} rolled ${dice}`)
+    else if (canMoveNow && humanTurn && dice === 6) setTurnAlert(t('playPlease'))
     else if (canMoveNow && humanTurn) setTurnAlert('Tap a glowing coin')
     else if (canMoveNow) setTurnAlert(`${who} rolled ${dice}`)
     else if (dice != null) setTurnAlert(`No move · ${dice}`)
@@ -335,7 +361,10 @@ export default function LudoGame({ onExit }: Props) {
   return (
     <GameShell
       title="Ludo"
-      onExit={onExit}
+      onExit={() => {
+        clearLocalMatch('ludo')
+        onExit()
+      }}
       points={homeCount(0)}
       pointsLabel="home"
       gameId="ludo"
@@ -379,6 +408,8 @@ export default function LudoGame({ onExit }: Props) {
                       ? `${names[turn]} rolled ${dice}. Watch the number.`
                       : dice != null && (mode === 'computer' && turn === 1)
                         ? `${names[turn]} rolled ${dice}. Watch the coin.`
+                        : dice === 6
+                          ? `${names[turn]}, ${t('playPlease')}`
                         : dice != null
                           ? `${names[turn]}, ${t('yourTurn')}. Tap a glowing coin.`
                           : mode === 'computer' && turn === 1
@@ -402,6 +433,8 @@ export default function LudoGame({ onExit }: Props) {
                 : null
             }
             fx={fx}
+            playPlease={dice === 6 && walkReady && !busy && winner == null && movable(turn, dice).length > 0}
+            playPleaseLabel={t('playPlease')}
           />
         </div>
       )}

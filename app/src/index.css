@@ -412,6 +412,24 @@
   transition: left 0.16s linear, top 0.16s linear, transform 0.16s ease;
 }
 
+@keyframes name-blink {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(1.08);
+    filter: brightness(1.35);
+  }
+}
+
+.name-blink {
+  animation: name-blink 0.7s ease-in-out infinite;
+}
+
 .snakes-stage {
   padding: 8px;
   border-radius: 30px;

@@ -51,6 +51,8 @@ type Props = {
   footer?: ReactNode
   fx?: ReactionFx | null
   playerIds?: string[]
+  playPlease?: boolean
+  playPleaseLabel?: string
 }
 
 export default function LudoTable({
@@ -75,6 +77,8 @@ export default function LudoTable({
   footer,
   fx = null,
   playerIds,
+  playPlease = false,
+  playPleaseLabel = 'Play please',
 }: Props) {
   const slot = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState(280)
@@ -99,12 +103,12 @@ export default function LudoTable({
                     className={`pointer-events-none absolute z-10 flex max-w-[46%] flex-col ${CORNER[index] || CORNER[index % 4]}`}
                   >
                     <p
-                      className={`truncate rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm md:text-xs ${seat.active ? 'ring-2 ring-[#f59e0b]' : ''}`}
+                      className={`truncate rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm md:text-xs ${seat.active ? 'ring-2 ring-[#f59e0b]' : ''} ${playPlease && seat.active ? 'name-blink' : ''}`}
                       style={{ background: COLORS[index] || COLORS[index % 4] }}
                       title={seat.name}
                     >
                       {seat.name}
-                      {seat.you ? ' · you' : ''}
+                      {playPlease && seat.active ? ` · ${playPleaseLabel}` : seat.you ? ' · you' : ''}
                     </p>
                     <p className="px-1 text-[9px] font-bold text-[#5c3418] md:text-[10px]">{seat.home}/4</p>
                   </div>
@@ -144,12 +148,12 @@ export default function LudoTable({
           {seats.map((seat, index) => (
             <div key={`${seat.name}-${index}`} className="flex items-center gap-1">
               <p
-                className={`max-w-[36vw] truncate rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white md:max-w-[100px] md:text-xs ${seat.active ? 'ring-2 ring-[#f59e0b]' : ''}`}
+                className={`max-w-[36vw] truncate rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white md:max-w-[100px] md:text-xs ${seat.active ? 'ring-2 ring-[#f59e0b]' : ''} ${playPlease && seat.active ? 'name-blink' : ''}`}
                 style={{ background: COLORS[index] || COLORS[index % 4] }}
                 title={seat.name}
               >
                 {seat.name}
-                {seat.you ? ' · you' : ''}
+                {playPlease && seat.active ? ` · ${playPleaseLabel}` : seat.you ? ' · you' : ''}
               </p>
               <ReactionBurst fx={fx} compact playerId={ids[index]} />
             </div>

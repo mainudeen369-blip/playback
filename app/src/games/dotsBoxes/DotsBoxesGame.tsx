@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { clearLocalMatch, readLocalMatch, writeLocalMatch } from '../../lib/playSession'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
 
@@ -16,13 +17,15 @@ function vKey(r: number, c: number): EdgeKey {
 }
 
 export default function DotsBoxesGame({ onExit }: Props) {
-  const [names, setNames] = useState(['You', 'Friend'])
-  const [started, setStarted] = useState(false)
-  const [round, setRound] = useState(0)
-  const [turn, setTurn] = useState(0)
-  const [edges, setEdges] = useState<Record<EdgeKey, number>>({})
-  const [boxes, setBoxes] = useState<Record<string, number>>({})
-  const [scores, setScores] = useState([0, 0])
+  const boot = useRef(readLocalMatch<{ started: boolean; names: string[]; round: number; turn: number; edges: Record<EdgeKey, number>; boxes: Record<string, number>; scores: number[] }>('dots-boxes')).current
+  const saved = boot?.started ? boot : null
+  const [names, setNames] = useState(saved?.names || ['You', 'Friend'])
+  const [started, setStarted] = useState(Boolean(saved))
+  const [round, setRound] = useState(saved?.round || 0)
+  const [turn, setTurn] = useState(saved?.turn || 0)
+  const [edges, setEdges] = useState<Record<EdgeKey, number>>(() => saved?.edges || {})
+  const [boxes, setBoxes] = useState<Record<string, number>>(() => saved?.boxes || {})
+  const [scores, setScores] = useState(() => saved?.scores || [0, 0])
 
   const totalBoxes = (SIZE - 1) * (SIZE - 1)
   const done = Object.keys(boxes).length === totalBoxes
@@ -78,8 +81,13 @@ export default function DotsBoxesGame({ onExit }: Props) {
 
   const colors = ['#006A61', '#c2410c']
 
+  useEffect(() => {
+    if (!started) return
+    writeLocalMatch('dots-boxes', { started: true, names, round, turn, edges, boxes, scores })
+  }, [started, names, round, turn, edges, boxes, scores])
+
   return (
-    <GameShell title="Dots & Boxes" onExit={onExit} gameId="dots-boxes" clockOn={started} finished={started && done} score={scores[0]} round={round}>
+    <GameShell title="Dots & Boxes" onExit={() => { clearLocalMatch('dots-boxes'); onExit() }} gameId="dots-boxes" clockOn={started} finished={started && done} score={scores[0]} round={round}>
       <section className="space-y-4 pt-2">
         {!started ? (
           <>

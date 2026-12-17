@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { clearLocalMatch, readLocalMatch, writeLocalMatch } from '../../lib/playSession'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
 import { ModeSetup, ResultBanner, type PlayMode } from '../shared/kit'
@@ -13,15 +14,22 @@ function cpuCount(current: number) {
 }
 
 export default function Game21({ onExit }: Props) {
-  const [mode, setMode] = useState<PlayMode>('computer')
-  const [names, setNames] = useState<[string, string]>(['You', 'Computer'])
-  const [started, setStarted] = useState(false)
-  const [round, setRound] = useState(0)
-  const [count, setCount] = useState(0)
-  const [turn, setTurn] = useState(0)
-  const [log, setLog] = useState('Count 1, 2, or 3. Whoever says 21 loses.')
+  const boot = useRef(readLocalMatch<{ started: boolean; mode: PlayMode; names: [string, string]; round: number; count: number; turn: number; log: string }>('game-21')).current
+  const saved = boot?.started ? boot : null
+  const [mode, setMode] = useState<PlayMode>(saved?.mode || 'computer')
+  const [names, setNames] = useState<[string, string]>(saved?.names || ['You', 'Computer'])
+  const [started, setStarted] = useState(Boolean(saved))
+  const [round, setRound] = useState(saved?.round || 0)
+  const [count, setCount] = useState(saved?.count || 0)
+  const [turn, setTurn] = useState(saved?.turn || 0)
+  const [log, setLog] = useState(saved?.log || 'Count 1, 2, or 3. Whoever says 21 loses.')
 
   const over = count >= 21
+
+  useEffect(() => {
+    if (!started) return
+    writeLocalMatch('game-21', { started: true, mode, names, round, count, turn, log })
+  }, [started, mode, names, round, count, turn, log])
 
   function start() {
     unlockAudio()
@@ -56,7 +64,7 @@ export default function Game21({ onExit }: Props) {
   }, [started, mode, turn, over, count])
 
   return (
-    <GameShell title="Last number 21" onExit={onExit} points={count} gameId="game-21" clockOn={started} finished={started && over} score={over && turn !== 0 ? 1 : 0} round={round}>
+    <GameShell title="Last number 21" onExit={() => { clearLocalMatch('game-21'); onExit() }} points={count} gameId="game-21" clockOn={started} finished={started && over} score={over && turn !== 0 ? 1 : 0} round={round}>
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (

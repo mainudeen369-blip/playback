@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { clearLocalMatch, readLocalMatch, writeLocalMatch } from '../../lib/playSession'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
 import { ResultBanner, shuffled } from '../shared/kit'
@@ -17,12 +18,18 @@ function deal(): Card[] {
 }
 
 export default function MemoryGame({ onExit }: Props) {
-  const [cards, setCards] = useState<Card[]>(deal)
+  const boot = useRef(readLocalMatch<{ started: boolean; cards: Card[]; moves: number; round: number; flipped: number[] }>('memory')).current
+  const saved = boot?.started ? boot : null
+  const [cards, setCards] = useState<Card[]>(() => saved?.cards || deal())
   const [lock, setLock] = useState(false)
-  const [moves, setMoves] = useState(0)
-  const [round, setRound] = useState(0)
-  const [flipped, setFlipped] = useState<number[]>([])
+  const [moves, setMoves] = useState(saved?.moves || 0)
+  const [round, setRound] = useState(saved?.round || 0)
+  const [flipped, setFlipped] = useState<number[]>(() => saved?.flipped || [])
   const won = cards.every((c) => c.gone)
+
+  useEffect(() => {
+    writeLocalMatch('memory', { started: true, cards, moves, round, flipped })
+  }, [cards, moves, round, flipped])
 
   function reset() {
     unlockAudio()
@@ -71,7 +78,7 @@ export default function MemoryGame({ onExit }: Props) {
   }, [won, moves])
 
   return (
-    <GameShell title="Memory" onExit={onExit} points={moves} pointsLabel="moves" gameId="memory" clockOn finished={won && moves > 0} score={moves} better="low" round={round}>
+    <GameShell title="Memory" onExit={() => { clearLocalMatch('memory'); onExit() }} points={moves} pointsLabel="moves" gameId="memory" clockOn finished={won && moves > 0} score={moves} better="low" round={round}>
       <div className="pt-3">
         {won && moves > 0 ? <ResultBanner text={`Board cleared in ${moves} moves`} /> : <p className="text-center text-sm font-bold">Find every pair. {`${moves} ${moves === 1 ? 'move' : 'moves'}`}</p>}
         <div className="mx-auto mt-4 grid max-w-[360px] grid-cols-4 gap-2 md:max-w-[440px] lg:max-w-[480px] lg:gap-3">

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { clearLocalMatch, readLocalMatch, writeLocalMatch } from '../../lib/playSession'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
 import { ModeSetup, ResultBanner, type PlayMode } from '../shared/kit'
@@ -65,14 +66,21 @@ function cpuCol(board: Cell[][]) {
 const empty = (): Cell[][] => Array.from({ length: ROWS }, () => Array<Cell>(COLS).fill(0))
 
 export default function ConnectFourGame({ onExit }: Props) {
-  const [mode, setMode] = useState<PlayMode>('computer')
-  const [names, setNames] = useState<[string, string]>(['You', 'Computer'])
-  const [started, setStarted] = useState(false)
-  const [round, setRound] = useState(0)
-  const [board, setBoard] = useState<Cell[][]>(empty)
-  const [turn, setTurn] = useState<1 | 2>(1)
+  const boot = useRef(readLocalMatch<{ started: boolean; mode: PlayMode; names: [string, string]; board: Cell[][]; turn: 1 | 2; round: number }>('connect-four')).current
+  const saved = boot?.started ? boot : null
+  const [mode, setMode] = useState<PlayMode>(saved?.mode || 'computer')
+  const [names, setNames] = useState<[string, string]>(saved?.names || ['You', 'Computer'])
+  const [started, setStarted] = useState(Boolean(saved))
+  const [round, setRound] = useState(saved?.round || 0)
+  const [board, setBoard] = useState<Cell[][]>(() => saved?.board || empty())
+  const [turn, setTurn] = useState<1 | 2>(saved?.turn || 1)
   const full = validCols(board).length === 0
   const winner = winAt(board, 1) ? 1 : winAt(board, 2) ? 2 : full ? 0 : null
+
+  useEffect(() => {
+    if (!started) return
+    writeLocalMatch('connect-four', { started: true, mode, names, board, turn, round })
+  }, [started, mode, names, board, turn, round])
 
   function start() {
     unlockAudio()
@@ -113,7 +121,7 @@ export default function ConnectFourGame({ onExit }: Props) {
   const colors = ['#fff', '#c2410c', '#006A61']
 
   return (
-    <GameShell title="Four in a Row" onExit={onExit} gameId="connect-four" clockOn={started} finished={started && winner != null} score={winner === 1 ? 1 : 0} round={round}>
+    <GameShell title="Four in a Row" onExit={() => { clearLocalMatch('connect-four'); onExit() }} gameId="connect-four" clockOn={started} finished={started && winner != null} score={winner === 1 ? 1 : 0} round={round}>
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (

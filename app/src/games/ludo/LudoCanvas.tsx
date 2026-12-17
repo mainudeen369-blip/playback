@@ -89,13 +89,13 @@ function drawPawn(
   const cy = y - bounce
   if (pickable) {
     ctx.beginPath()
-    ctx.fillStyle = `rgba(255, 248, 180, ${0.42 + pulse * 0.4})`
-    ctx.arc(x, cy, r * (1.42 + pulse * 0.2), 0, Math.PI * 2)
+    ctx.fillStyle = `rgba(255, 248, 180, ${0.5 + pulse * 0.5})`
+    ctx.arc(x, cy, r * (1.58 + pulse * 0.28), 0, Math.PI * 2)
     ctx.fill()
     ctx.beginPath()
-    ctx.strokeStyle = `rgba(255, 196, 40, ${0.75 + pulse * 0.25})`
-    ctx.lineWidth = Math.max(3, r * 0.18)
-    ctx.arc(x, cy, r * (1.22 + pulse * 0.1), 0, Math.PI * 2)
+    ctx.strokeStyle = `rgba(255, 196, 40, ${0.8 + pulse * 0.2})`
+    ctx.lineWidth = Math.max(3, r * 0.22)
+    ctx.arc(x, cy, r * (1.3 + pulse * 0.16), 0, Math.PI * 2)
     ctx.stroke()
   }
 
@@ -208,7 +208,7 @@ export default function LudoCanvas({
       const { dpr, css } = fit()
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       const cell = css / SIZE
-      pulse.current = (Math.sin(frame / 12) + 1) / 2
+      pulse.current = (Math.sin(frame / 6) + 1) / 2
       frame += 1
 
       ctx.clearRect(0, 0, css, css)

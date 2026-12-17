@@ -227,14 +227,15 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
       return
     }
     const who = user?.displayName || 'You'
-    const words = `${who}, ${t('yourTurn')}`
+    const dice = match.dice == null ? null : Number(match.dice)
+    const words = dice === 6 ? t('playPlease') : `${who}, ${t('yourTurn')}`
     setTurnAlert(words)
     if (!wasMyTurn.current) {
       play('join')
-      if (!turnVoiceOff) speak(words, lang)
+      if (!turnVoiceOff) speak(dice === 6 ? `${who}, ${t('playPlease')}` : words, lang)
     }
     wasMyTurn.current = true
-  }, [room.game, playing, myTurn, lang, t, turnVoiceOff, user?.displayName])
+  }, [room.game, playing, myTurn, lang, t, turnVoiceOff, user?.displayName, match.dice])
 
   function muteTurnVoice() {
     setTurnVoiceOff(true)
@@ -462,7 +463,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
 
   const board = useMemo(() => {
     if (!playing && !finished) return null
-    return <PlayBoard room={room} match={match} myTurn={Boolean(myTurn)} userId={user?.id || ''} act={act} rollDice={rollDice} guess={guess} setGuess={setGuess} word={word} setWord={setWord} aim={aim} setAim={setAim} power={power} setPower={setPower} timing={timing} setTiming={setTiming} diceRoll={diceRoll} turnAlert={turnAlert} now={now} turnVoiceOff={turnVoiceOff} onMuteVoice={muteTurnVoice} muteLabel={t('turnOffVoice')} voiceOffLabel={t('voiceOff')} snakesCanWalk={snakesCanWalk} rollerName={rollerName} celebration={finished && (room.game === 'ludo' || room.game === 'snakes-ladders') ? {
+    return <PlayBoard room={room} match={match} myTurn={Boolean(myTurn)} userId={user?.id || ''} act={act} rollDice={rollDice} guess={guess} setGuess={setGuess} word={word} setWord={setWord} aim={aim} setAim={setAim} power={power} setPower={setPower} timing={timing} setTiming={setTiming} diceRoll={diceRoll} turnAlert={turnAlert} now={now} turnVoiceOff={turnVoiceOff} onMuteVoice={muteTurnVoice} muteLabel={t('turnOffVoice')} voiceOffLabel={t('voiceOff')} playPleaseLabel={t('playPlease')} snakesCanWalk={snakesCanWalk} rollerName={rollerName} celebration={finished && (room.game === 'ludo' || room.game === 'snakes-ladders') ? {
       title: t('congrats'),
       detail: `${room.players.find((p) => p.userId === match.winnerId)?.displayName || 'Winner'} wins ${gameName(room.game)}`,
       actionLabel: user?.id === room.hostId ? t('rematchSame') : undefined,
@@ -708,6 +709,7 @@ function PlayBoard({
   onMuteVoice,
   muteLabel,
   voiceOffLabel,
+  playPleaseLabel = 'Play please',
   celebration = null,
   snakesCanWalk = true,
   rollerName = '',
@@ -735,6 +737,7 @@ function PlayBoard({
   onMuteVoice?: () => void
   muteLabel?: string
   voiceOffLabel?: string
+  playPleaseLabel?: string
   celebration?: {
     title: string
     detail: string
@@ -951,13 +954,15 @@ function PlayBoard({
     const turnName = names[String(match.turnId)] || 'Next player'
     const selfName = names[userId] || 'You'
     const canPick = (player: number, index: number) => {
-      if (!myTurn || dice == null || diceRoll.phase !== 'idle') return false
-      if (room.players[player]?.userId !== userId) return false
-      const pos = tokens[userId]?.[index]
+      if (dice == null || diceRoll.phase !== 'idle' || room.status !== 'playing') return false
+      const pid = room.players[player]?.userId
+      if (!pid || pid !== match.turnId) return false
+      const pos = tokens[pid]?.[index]
       if (pos == null || pos === 57) return false
       if (pos === -1) return dice === 6
       return pos + dice <= 57
     }
+    const needPlay = dice === 6 && [0, 1, 2, 3].some((i) => canPick(turn, i))
     const rollLeft = match.rollUntil ? Math.min(15, secondsLeft(Number(match.rollUntil), now)) : null
     const canRoll = myTurn && dice == null && diceRoll.phase === 'idle' && room.status === 'playing'
     const status =
@@ -967,7 +972,9 @@ function PlayBoard({
           ? `${myTurn ? selfName : turnName} rolling`
           : dice != null
             ? myTurn
-              ? 'Tap a glowing coin'
+              ? dice === 6
+                ? playPleaseLabel
+                : 'Tap a glowing coin'
               : `${turnName} moving`
             : myTurn
               ? 'Your turn'
@@ -979,7 +986,9 @@ function PlayBoard({
         : !myTurn
           ? `${turnName} is playing`
           : dice != null
-            ? `${selfName} rolled ${dice}. Tap a glowing coin.`
+            ? dice === 6
+              ? `${selfName}, ${playPleaseLabel}`
+              : `${selfName} rolled ${dice}. Tap a glowing coin.`
             : `${selfName}, tap the dice to roll.`
     return (
       <LudoTable
@@ -993,7 +1002,7 @@ function PlayBoard({
         turn={turn}
         canPick={canPick}
         onPick={(index) => {
-          if (canPick(turn, index)) void act({ type: 'move', index })
+          if (myTurn && canPick(turn, index)) void act({ type: 'move', index })
         }}
         diceFace={diceRoll.face}
         dicePhase={diceRoll.phase}
@@ -1012,6 +1021,8 @@ function PlayBoard({
         celebration={celebration}
         fx={(match.fx as ReactionFx | undefined) || null}
         playerIds={room.players.map((p) => p.userId)}
+        playPlease={needPlay}
+        playPleaseLabel={playPleaseLabel}
       />
     )
   }

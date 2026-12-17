@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { clearLocalMatch, readLocalMatch, writeLocalMatch } from '../../lib/playSession'
 import { play, unlockAudio } from '../../lib/sound'
 import GameShell from '../GameShell'
 import { ModeSetup, ResultBanner, type PlayMode } from '../shared/kit'
@@ -57,13 +58,20 @@ function bestMove(board: Cell[]) {
 }
 
 export default function TicTacToeGame({ onExit }: Props) {
-  const [mode, setMode] = useState<PlayMode>('computer')
-  const [names, setNames] = useState<[string, string]>(['You', 'Computer'])
-  const [started, setStarted] = useState(false)
-  const [round, setRound] = useState(0)
-  const [board, setBoard] = useState<Cell[]>(Array(9).fill(''))
-  const [turn, setTurn] = useState(0)
+  const boot = useRef(readLocalMatch<{ started: boolean; mode: PlayMode; names: [string, string]; board: Cell[]; turn: number; round: number }>('tic-tac-toe')).current
+  const saved = boot?.started ? boot : null
+  const [mode, setMode] = useState<PlayMode>(saved?.mode || 'computer')
+  const [names, setNames] = useState<[string, string]>(saved?.names || ['You', 'Computer'])
+  const [started, setStarted] = useState(Boolean(saved))
+  const [round, setRound] = useState(saved?.round || 0)
+  const [board, setBoard] = useState<Cell[]>(() => saved?.board || Array(9).fill(''))
+  const [turn, setTurn] = useState(saved?.turn || 0)
   const result = winnerOf(board)
+
+  useEffect(() => {
+    if (!started) return
+    writeLocalMatch('tic-tac-toe', { started: true, mode, names, board, turn, round })
+  }, [started, mode, names, board, turn, round])
 
   function start() {
     unlockAudio()
@@ -108,7 +116,7 @@ export default function TicTacToeGame({ onExit }: Props) {
   }, [started, mode, turn, result])
 
   return (
-    <GameShell title="Tic-Tac-Toe" onExit={onExit} gameId="tic-tac-toe" clockOn={started} finished={started && result != null} score={result === 'X' ? 1 : 0} round={round}>
+    <GameShell title="Tic-Tac-Toe" onExit={() => { clearLocalMatch('tic-tac-toe'); onExit() }} gameId="tic-tac-toe" clockOn={started} finished={started && result != null} score={result === 'X' ? 1 : 0} round={round}>
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (
