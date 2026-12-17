@@ -4,7 +4,6 @@ import Leaderboard from '../components/Leaderboard'
 import PlayerReactPanel, { useLocalReacts } from '../components/PlayerReact'
 import { listBoard, recordBoard, type BoardBetter, type BoardEntry } from '../lib/leaderboard'
 import { useMatchClock } from './shared/clock'
-import { DICE_STRIP_H } from './shared/fitBoard'
 
 type Props = {
   title: string
@@ -76,7 +75,7 @@ export default function GameShell({
 
   const reactPanel = showReact ? (
     <div className={fit ? '' : 'mt-3'}>
-      <PlayerReactPanel reacts={localReact.reacts} onReact={localReact.onReact} />
+      <PlayerReactPanel onReact={localReact.onReact} />
     </div>
   ) : null
 
@@ -99,8 +98,8 @@ export default function GameShell({
     <div className="relative flex min-h-0 flex-1 flex-col">
       {children}
       {reactPanel ? (
-        <div className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-2" style={{ bottom: DICE_STRIP_H }}>
-          <div className="pointer-events-auto w-full max-w-[360px]">{reactPanel}</div>
+        <div className="pointer-events-none absolute z-20" style={{ left: 10, bottom: 18 }}>
+          <div className="pointer-events-auto">{reactPanel}</div>
         </div>
       ) : null}
     </div>

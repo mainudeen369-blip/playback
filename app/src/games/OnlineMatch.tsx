@@ -7,7 +7,7 @@ import { useLanguage } from '../i18n/LanguageContext'
 import { isTurnVoiceOff, play, setTurnVoiceOff, speak, stopSpeech, unlockAudio } from '../lib/sound'
 import { CATALOG } from './catalog'
 import GameShell from './GameShell'
-import PlayerReactPanel, { type LiveReact } from '../components/PlayerReact'
+import PlayerReactPanel from '../components/PlayerReact'
 import MemeLangPicker from '../components/MemeLangPicker'
 import { ReactionLangProvider } from '../reactions/ReactionLangContext'
 import { isMemeLang, memePackLabel } from '../reactions/memeLang'
@@ -19,7 +19,6 @@ import useShownLudoTokens from './ludo/useShownLudoTokens'
 import { MATCH_MAX_PLAYERS, minPlayersFor } from './matchLimits'
 import Dice, { useDiceRoll } from './shared/Dice'
 import SnakesTable from './snakesLadders/SnakesTable'
-import { DICE_STRIP_H } from './shared/fitBoard'
 import { WALK_DELAY_MS } from './snakesLadders/path'
 import useShownSnakes from './snakesLadders/useShownSnakes'
 
@@ -593,10 +592,9 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
             {boardFocus || boardFit ? null : <p className="text-sm font-extrabold">{String(match.message || (finished ? 'Match over' : 'Your move'))}</p>}
             {board}
             {boardFit ? (
-              <div className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-2" style={{ bottom: DICE_STRIP_H }}>
-                <div className="pointer-events-auto w-full max-w-[360px]">
+              <div className="pointer-events-none absolute z-20" style={{ left: 10, bottom: 18 }}>
+                <div className="pointer-events-auto">
                   <PlayerReactPanel
-                    reacts={(room.payload.reacts || []) as LiveReact[]}
                     onReact={(payload) => void sendReact(payload)}
                     disabled={Boolean(me?.lost)}
                   />
@@ -604,7 +602,6 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
               </div>
             ) : (
               <PlayerReactPanel
-                reacts={(room.payload.reacts || []) as LiveReact[]}
                 onReact={(payload) => void sendReact(payload)}
                 disabled={Boolean(me?.lost)}
               />

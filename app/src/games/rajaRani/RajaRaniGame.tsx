@@ -3,7 +3,7 @@ import { io, type Socket } from 'socket.io-client'
 import { api, type Room } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import Leaderboard from '../../components/Leaderboard'
-import PlayerReactPanel, { type LiveReact, useLocalReacts } from '../../components/PlayerReact'
+import PlayerReactPanel, { useLocalReacts } from '../../components/PlayerReact'
 import MemeLangPicker from '../../components/MemeLangPicker'
 import { ReactionLangProvider } from '../../reactions/ReactionLangContext'
 import { isMemeLang, memePackLabel } from '../../reactions/memeLang'
@@ -915,12 +915,9 @@ export default function RajaRaniGame({ onExit, initialRoom = null, onSwitchRoom 
           {playing ? (
             <div className="pt-3">
               {mode === 'online' && room ? (
-                <PlayerReactPanel
-                  reacts={(room.payload.reacts || []) as LiveReact[]}
-                  onReact={(payload) => void sendOnlineReact(payload)}
-                />
+                <PlayerReactPanel onReact={(payload) => void sendOnlineReact(payload)} />
               ) : (
-                <PlayerReactPanel reacts={localReact.reacts} onReact={localReact.onReact} />
+                <PlayerReactPanel onReact={localReact.onReact} />
               )}
             </div>
           ) : null}

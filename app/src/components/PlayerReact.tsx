@@ -31,51 +31,11 @@ export function packClipList(clips?: Record<string, ReactionClip[]>) {
   return out.slice(0, 12)
 }
 
-export function PlayerReactStrip({ reacts }: { reacts: LiveReact[] }) {
-  const { t } = useLanguage()
-  const [, setTick] = useState(0)
-  const [hidden, setHidden] = useState<number[]>([])
-  useEffect(() => {
-    if (!reacts.length) return
-    const id = window.setInterval(() => setTick((n) => n + 1), 400)
-    return () => window.clearInterval(id)
-  }, [reacts.length])
-
-  const live = reacts.filter((item) => Date.now() - Number(item.at || 0) < 6500 && !hidden.includes(item.seq)).slice(-4)
-  if (!live.length) return <div className="h-9 shrink-0" aria-hidden />
-  return (
-    <div className="flex h-9 shrink-0 items-center justify-center gap-1.5 overflow-hidden px-1" aria-live="polite">
-      {live.map((item) => (
-        <div key={item.seq} className="flex max-w-[40%] items-center gap-1 rounded-full bg-white/90 px-1.5 py-0.5 shadow-sm ring-1 ring-[#e6d9c6]">
-          {item.clipUrl ? (
-            <ReactionMedia
-              url={item.clipUrl}
-              mime={item.mime}
-              fallback={item.emoji || '😂'}
-              className="h-7 w-7 rounded-full object-cover"
-              emojiClassName="text-base leading-none"
-            />
-          ) : (
-            <span className="text-base leading-none">{item.emoji || '😂'}</span>
-          )}
-          <span className="truncate text-[10px] font-extrabold text-[#211e37]">{item.name}</span>
-        </div>
-      ))}
-      <button
-        type="button"
-        className="shrink-0 rounded-full bg-[#211e37] px-2 py-1 text-[10px] font-extrabold text-white"
-        onClick={() => setHidden(reacts.map((item) => item.seq))}
-      >
-        {t('closeReact')}
-      </button>
-    </div>
-  )
-}
-
-export function PlayerReactDock({
+export default function PlayerReactPanel({
   onReact,
   disabled = false,
 }: {
+  reacts?: LiveReact[]
   onReact: (payload: { emoji?: string; clipId?: string }) => void
   disabled?: boolean
 }) {
@@ -83,89 +43,96 @@ export function PlayerReactDock({
   const packLang = useReactionLang()
   const pack = useReactions(packLang)
   const clips = useMemo(() => packClipList(pack?.clips), [pack])
-  const [openClips, setOpenClips] = useState(false)
+  const [open, setOpen] = useState(false)
 
   useEffect(() => {
-    if (!clips.length) setOpenClips(false)
-  }, [clips.length])
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
+  function pick(payload: { emoji?: string; clipId?: string }) {
+    onReact(payload)
+    setOpen(false)
+  }
 
   return (
-    <div className="shrink-0 rounded-[16px] border border-[#e6d9c6] bg-[#fff9ef] px-2 py-1.5">
-      <div className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <span className="shrink-0 px-1 text-[10px] font-extrabold tracking-[0.12em] text-[#913a22] uppercase">{t('react')}</span>
-        {REACT_EMOJIS.map((emoji) => (
-          <button
-            key={emoji}
-            type="button"
-            disabled={disabled}
-            onClick={() => onReact({ emoji })}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-lg shadow-sm ring-1 ring-[#e6d9c6] disabled:opacity-40"
-            aria-label={`React ${emoji}`}
+    <>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#211e37] text-xl text-white shadow-[0_8px_18px_#211e3733] ring-2 ring-white disabled:opacity-40"
+        aria-label={t('react')}
+        title={t('react')}
+      >
+        😂
+      </button>
+      {open ? (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-[#211e37]/45 p-4 sm:items-center" role="presentation">
+          <button type="button" className="absolute inset-0 cursor-default" aria-label={t('closeReact')} onClick={() => setOpen(false)} />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('react')}
+            className="relative z-10 w-full max-w-sm rounded-[22px] bg-[#fff9ef] p-4 shadow-[0_24px_60px_#211e3755]"
           >
-            {emoji}
-          </button>
-        ))}
-        {clips.length ? (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => setOpenClips((v) => !v)}
-            className="h-9 shrink-0 rounded-full bg-[#211e37] px-3 text-[11px] font-extrabold text-white disabled:opacity-40"
-          >
-            {t('reactClips')}
-          </button>
-        ) : null}
-      </div>
-      {openClips && clips.length ? (
-        <div className="mt-1.5 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {clips.map((clip) => (
-            <button
-              key={clip.id}
-              type="button"
-              disabled={disabled}
-              onClick={() => {
-                onReact({ clipId: clip.id })
-                setOpenClips(false)
-              }}
-              className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-[#e6d9c6] disabled:opacity-40"
-              aria-label="Send reaction clip"
-            >
-              <ReactionMedia
-                url={clip.url}
-                mime={clip.mime}
-                fallback="🎬"
-                className="h-full w-full object-cover"
-                emojiClassName="text-lg"
-              />
-            </button>
-          ))}
-          <button
-            type="button"
-            className="h-9 shrink-0 rounded-full bg-[#211e37] px-3 text-[11px] font-extrabold text-white"
-            onClick={() => setOpenClips(false)}
-          >
-            {t('closeReact')}
-          </button>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="font-display text-lg font-extrabold">{t('react')}</p>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-full bg-[#211e37] px-3 py-1.5 text-[11px] font-extrabold text-white"
+              >
+                {t('closeReact')}
+              </button>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {REACT_EMOJIS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => pick({ emoji })}
+                  className="grid min-h-12 place-items-center rounded-2xl bg-white text-2xl shadow-sm ring-1 ring-[#e6d9c6] disabled:opacity-40"
+                  aria-label={`React ${emoji}`}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+            {clips.length ? (
+              <>
+                <p className="mt-3 text-[10px] font-extrabold tracking-[0.12em] text-[#913a22] uppercase">{t('reactClips')}</p>
+                <div className="mt-1.5 grid grid-cols-4 gap-2">
+                  {clips.map((clip) => (
+                    <button
+                      key={clip.id}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => pick({ clipId: clip.id })}
+                      className="h-14 overflow-hidden rounded-2xl bg-white ring-1 ring-[#e6d9c6] disabled:opacity-40"
+                      aria-label="Send reaction clip"
+                    >
+                      <ReactionMedia
+                        url={clip.url}
+                        mime={clip.mime}
+                        fallback="🎬"
+                        className="h-full w-full object-cover"
+                        emojiClassName="text-lg"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : null}
+          </div>
         </div>
       ) : null}
-    </div>
-  )
-}
-
-export default function PlayerReactPanel({
-  reacts,
-  onReact,
-  disabled = false,
-}: {
-  reacts: LiveReact[]
-  onReact: (payload: { emoji?: string; clipId?: string }) => void
-  disabled?: boolean
-}) {
-  return (
-    <div className="w-full shrink-0 space-y-1">
-      <PlayerReactStrip reacts={reacts} />
-      <PlayerReactDock onReact={onReact} disabled={disabled} />
-    </div>
+    </>
   )
 }
 
