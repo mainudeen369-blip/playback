@@ -51,14 +51,15 @@ async function main() {
     } catch (err) {
       assert(/Enter your name|400/.test(err.message), err.message)
     }
-    guestA = await req('/api/auth/guest', { method: 'POST', body: { displayName: 'Haja', lang: 'en' } })
-    guestB = await req('/api/auth/guest', { method: 'POST', body: { displayName: 'Haja', lang: 'en' } })
+    const tag = `Haja${Date.now().toString().slice(-6)}`
+    guestA = await req('/api/auth/guest', { method: 'POST', body: { displayName: tag, lang: 'en' } })
+    guestB = await req('/api/auth/guest', { method: 'POST', body: { displayName: tag, lang: 'en' } })
     assert(guestA.user.isGuest, 'A not guest')
     assert(guestB.user.isGuest, 'B not guest')
     assert(guestA.user.id !== guestB.user.id, 'ids not unique')
-    assert(guestA.user.displayName === 'Haja', `expected Haja, got ${guestA.user.displayName}`)
+    assert(guestA.user.displayName === tag, `expected ${tag}, got ${guestA.user.displayName}`)
     assert(guestA.user.displayName !== guestB.user.displayName, 'display names not unique')
-    assert(guestB.user.displayName.startsWith('Haja'), `expected Haja suffix, got ${guestB.user.displayName}`)
+    assert(guestB.user.displayName.startsWith(tag), `expected ${tag} suffix, got ${guestB.user.displayName}`)
   })
 
   let room
