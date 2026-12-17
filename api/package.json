@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "db:reset": "node src/seed.js --reset",
-    "test:multiplayer": "node scripts/multiplayer-test.mjs"
+    "db:reset": "node src/_seed.js --reset",
+    "test:multiplayer": "node scripts/_multiplayer-test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

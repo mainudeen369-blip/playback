@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { nanoid } from 'nanoid'
-import { db } from './db.js'
+import { db } from './_db.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const mediaDir = path.join(__dirname, '../data/reactions')

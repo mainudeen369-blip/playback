@@ -1,4 +1,4 @@
-import { applyEngine, startEngine, tickEngine } from '../src/engines.js'
+import { applyEngine, startEngine, tickEngine } from '../src/_engines.js'
 
 const failures = []
 function check(name, ok, detail = '') {

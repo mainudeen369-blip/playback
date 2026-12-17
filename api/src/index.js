@@ -12,8 +12,8 @@ import {
   requireUser,
   signToken,
   userFromToken,
-} from './auth.js'
-import { getAllSettings, getSetting, getUserById, listUsers, setSetting, upsertUser } from './db.js'
+} from './_auth.js'
+import { getAllSettings, getSetting, getUserById, listUsers, setSetting, upsertUser } from './_db.js'
 import {
   addReactionClip,
   listReactionClips,
@@ -21,8 +21,8 @@ import {
   reactionCatalog,
   reactionFile,
   removeReactionClip,
-} from './reactions.js'
-import { publicLimits } from './matchLimits.js'
+} from './_reactions.js'
+import { publicLimits } from './_matchLimits.js'
 import {
   noteSocketJoin,
   noteSocketLeave,
@@ -30,7 +30,7 @@ import {
   sweepAll,
   sweepRoom,
   touchPlayer,
-} from './presence.js'
+} from './_presence.js'
 import {
   accuse,
   applyRoomAction,
@@ -46,8 +46,8 @@ import {
   setRoomSweeper,
   startRoom,
   updateRoomSettings,
-} from './rooms.js'
-import './seed.js'
+} from './_rooms.js'
+import './_seed.js'
 
 setRoomSweeper(sweepRoom)
 

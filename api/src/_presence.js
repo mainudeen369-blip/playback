@@ -1,7 +1,7 @@
-import { getRoomRow, saveRoomRow } from './db.js'
-import { DISCONNECT_GRACE_MS } from './matchLimits.js'
-import { getRoom, forfeitPlayer } from './rooms.js'
-import { tickEngine } from './engines.js'
+import { getRoomRow, saveRoomRow } from './_db.js'
+import { DISCONNECT_GRACE_MS } from './_matchLimits.js'
+import { getRoom, forfeitPlayer } from './_rooms.js'
+import { tickEngine } from './_engines.js'
 
 const HEARTBEAT_STALE_MS = 8_000
 const socketsByRoom = new Map()

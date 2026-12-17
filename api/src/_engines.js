@@ -1,4 +1,4 @@
-import { ONLINE_GAMES } from './matchLimits.js'
+import { ONLINE_GAMES } from './_matchLimits.js'
 
 const HANGMAN_WORDS = [
   'KITE', 'CHALK', 'MARBLE', 'LADDER', 'SNAKE', 'PAPER', 'MEMORY', 'POLICE',

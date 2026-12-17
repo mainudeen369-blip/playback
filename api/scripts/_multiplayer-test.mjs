@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ONLINE_GAMES, limitsFor } from '../src/matchLimits.js'
+import { ONLINE_GAMES, limitsFor } from '../src/_matchLimits.js'
 
 const require = createRequire(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../app/package.json'))
 const { io } = require('socket.io-client')

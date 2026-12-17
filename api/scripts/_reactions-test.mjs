@@ -4,7 +4,7 @@ import path from 'node:path'
 
 process.env.JSON_DB_PATH = path.join(os.tmpdir(), `pb-react-${Date.now()}.json`)
 
-const { addReactionClip, publicReactionPack, removeReactionClip, reactionFile } = await import('../src/reactions.js')
+const { addReactionClip, publicReactionPack, removeReactionClip, reactionFile } = await import('../src/_reactions.js')
 
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',

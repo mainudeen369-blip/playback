@@ -1,4 +1,7 @@
 # Playback API on Render (free → paid as you grow).
+# All online games share this one Node process (auth, rooms, Ludo, Snakes, …).
+# Vercel Hobby allows 12 serverless functions; helper files under api/ start with _
+# so only src/index.js can count, and .vercelignore keeps /api off the Vercel deploy.
 # Dashboard: https://dashboard.render.com → New → Blueprint → this repo
 # Frontend stays on Vercel; set VITE_API_URL to the Render service URL, then redeploy.
 

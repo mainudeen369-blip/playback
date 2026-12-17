@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs'
 import { nanoid } from 'nanoid'
-import { db, findUser, setSetting, upsertUser } from './db.js'
+import { db, findUser, setSetting, upsertUser } from './_db.js'
 
 const reset = process.argv.includes('--reset')
 if (reset) db.reset()

@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { nanoid } from 'nanoid'
-import { findUser, getUserById, upsertUser } from './db.js'
+import { findUser, getUserById, upsertUser } from './_db.js'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'playback-dev-secret-change-me'
 
