@@ -437,13 +437,13 @@
 
 .reaction-tray {
   display: flex;
-  width: min(100%, 280px);
+  width: min(100%, 260px);
   align-items: center;
-  gap: 8px;
-  margin-top: 4px;
+  gap: 6px;
+  margin-top: 0;
   border-radius: 16px;
-  background: #fff9ef;
-  padding: 6px 8px;
+  background: #fff9efee;
+  padding: 4px 6px;
   box-shadow: 0 6px 16px #211e3718;
 }
 
@@ -484,9 +484,9 @@
 }
 
 .reaction-bubble-tray {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
 }
 
 .reaction-emoji-dice {
@@ -494,7 +494,7 @@
 }
 
 .reaction-emoji-tray {
-  font-size: 30px;
+  font-size: 22px;
 }
 
 .reaction-media {

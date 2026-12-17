@@ -171,6 +171,7 @@ export default function Dice({
   disabled = false,
   compact = false,
   hint,
+  quiet = false,
 }: {
   value: number | null
   rolling?: boolean
@@ -179,6 +180,7 @@ export default function Dice({
   disabled?: boolean
   compact?: boolean
   hint?: string
+  quiet?: boolean
 }) {
   const cubeRef = useRef<HTMLDivElement>(null)
   const shadowRef = useRef<HTMLSpanElement>(null)
@@ -306,7 +308,7 @@ export default function Dice({
       ) : (
         die
       )}
-      <p className="text-[11px] font-extrabold text-[#913a22]">{hint || status}</p>
+      {quiet ? <span className="sr-only">{hint || status}</span> : <p className="text-[11px] font-extrabold text-[#913a22]">{hint || status}</p>}
       <span className="sr-only">{shown}</span>
     </div>
   )

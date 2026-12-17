@@ -19,6 +19,7 @@ import useShownLudoTokens from './ludo/useShownLudoTokens'
 import { MATCH_MAX_PLAYERS, minPlayersFor } from './matchLimits'
 import Dice, { useDiceRoll } from './shared/Dice'
 import SnakesTable from './snakesLadders/SnakesTable'
+import { DICE_STRIP_H } from './shared/fitBoard'
 import { WALK_DELAY_MS } from './snakesLadders/path'
 import useShownSnakes from './snakesLadders/useShownSnakes'
 
@@ -486,9 +487,9 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
   return (
     <ReactionLangProvider lang={room.payload.memeLang}>
     <GameShell title={title} onExit={() => void leave()} points={user?.points} gameId={room.game} clockOn={playing} finished={finished} score={Number((match.scores as Record<string, number> | undefined)?.[user?.id || ''] || 0)} focus={boardFocus} fit={boardFit} reactOn={false}>
-      <section className={`${boardFit ? 'flex min-h-0 flex-1 flex-col gap-1.5' : `pt-2 ${boardFocus ? 'space-y-3' : 'space-y-4'}`}`}>
-        {boardFocus ? (
-          <div className={`flex items-center justify-between gap-2 rounded-[14px] bg-[#211e37] px-3 text-[#fff7e8] ${boardFit ? 'py-1.5' : 'py-2'}`}>
+      <section className={`${boardFit ? 'relative flex min-h-0 flex-1 flex-col' : `pt-2 ${boardFocus ? 'space-y-3' : 'space-y-4'}`}`}>
+        {boardFit ? null : boardFocus ? (
+          <div className="flex items-center justify-between gap-2 rounded-[14px] bg-[#211e37] px-3 py-2 text-[#fff7e8]">
             <div>
               <p className="text-[10px] font-bold tracking-[0.14em] text-[#ffd27c] uppercase">{title} · online</p>
               <p className="font-display text-xl font-extrabold tracking-[0.18em]">{room.code}</p>
@@ -531,8 +532,8 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
             </p>
             <p className="mt-1 text-xs font-semibold text-[#594e60]">Share the code {room.code}. Friends can join until the host starts. Up to {maxPlayers} players.</p>
           </div>
-        ) : playing ? (
-          <p className={`rounded-[16px] bg-[#fff3d1] px-3 text-center font-extrabold text-[#9A5B00] ${boardFit ? 'py-1.5 text-xs' : 'py-2 text-sm'}`}>
+        ) : playing && !boardFit ? (
+          <p className="rounded-[16px] bg-[#fff3d1] px-3 py-2 text-center text-sm font-extrabold text-[#9A5B00]">
             {room.game === 'ludo'
               ? diceRoll.phase !== 'idle'
                 ? `${myTurn ? user?.displayName || 'You' : turnName || 'Next player'} is rolling the dice.`
@@ -557,7 +558,7 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
         ) : null}
 
         {boardFit && gracePlayers.length ? (
-          <p className="shrink-0 text-center text-[11px] font-extrabold text-[#9f1239]">
+          <p className="pointer-events-none absolute inset-x-2 top-1 z-30 text-center text-[11px] font-extrabold text-[#9f1239]">
             {gracePlayers[0].displayName} disconnected. {secondsLeft(gracePlayers[0].graceUntil, now)}s left.
           </p>
         ) : null}
@@ -587,14 +588,26 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
         ) : null}
 
         {playing || finished ? (
-          <div className={`${boardFit ? 'flex min-h-0 flex-1 flex-col' : `space-y-3 ${boardFocus ? '' : 'rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] p-4'}`}`}>
+          <div className={`${boardFit ? 'relative flex min-h-0 flex-1 flex-col' : `space-y-3 ${boardFocus ? '' : 'rounded-[18px] border border-[#d7c4a4] bg-[#fff9ef] p-4'}`}`}>
             {boardFocus || boardFit ? null : <p className="text-sm font-extrabold">{String(match.message || (finished ? 'Match over' : 'Your move'))}</p>}
             {board}
-            <PlayerReactPanel
-              reacts={(room.payload.reacts || []) as LiveReact[]}
-              onReact={(payload) => void sendReact(payload)}
-              disabled={Boolean(me?.lost)}
-            />
+            {boardFit ? (
+              <div className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-2" style={{ bottom: DICE_STRIP_H }}>
+                <div className="pointer-events-auto w-full max-w-[360px]">
+                  <PlayerReactPanel
+                    reacts={(room.payload.reacts || []) as LiveReact[]}
+                    onReact={(payload) => void sendReact(payload)}
+                    disabled={Boolean(me?.lost)}
+                  />
+                </div>
+              </div>
+            ) : (
+              <PlayerReactPanel
+                reacts={(room.payload.reacts || []) as LiveReact[]}
+                onReact={(payload) => void sendReact(payload)}
+                disabled={Boolean(me?.lost)}
+              />
+            )}
             {finished && room.game !== 'ludo' && !snakesFit ? (
               <WinnerCelebration
                 title={t('congrats')}
@@ -655,9 +668,11 @@ export default function OnlineMatch({ room: initial, onExit, onSwitchRoom }: Pro
           </div>
         ) : null}
 
-        <button type="button" onClick={() => void leave()} className={`${boardFit ? 'min-h-9 shrink-0 text-xs' : 'min-h-12 text-sm'} w-full rounded-[14px] bg-[#211e37] font-extrabold text-[#fff7e9]`}>
-          {room.status === 'lobby' || room.status === 'closed' ? 'Leave room' : me?.lost || finished ? 'Back home' : 'Leave and lose'}
-        </button>
+        {boardFit && playing && !finished && !me?.lost ? null : (
+          <button type="button" onClick={() => void leave()} className={`${boardFit ? 'min-h-9 shrink-0 text-xs' : 'min-h-12 text-sm'} w-full rounded-[14px] bg-[#211e37] font-extrabold text-[#fff7e9]`}>
+            {room.status === 'lobby' || room.status === 'closed' ? 'Leave room' : me?.lost || finished ? 'Back home' : 'Leave and lose'}
+          </button>
+        )}
         {error ? (
           <p role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-sm rounded-2xl bg-[#9f1239] px-4 py-3 text-center text-sm font-extrabold text-white shadow-[0_10px_28px_#211e3744]">
             {error}
@@ -898,14 +913,14 @@ function PlayBoard({
       room.status === 'finished'
         ? ''
         : diceRoll.phase !== 'idle'
-          ? `${mover} is rolling the dice`
+          ? `${mover} rolling`
           : watching
             ? `${mover} rolled ${lastRoll}`
             : walking
-              ? `${mover} is walking`
+              ? `${mover} walking`
               : canRoll
-                ? `${selfName}, your turn. Tap the dice.`
-                : `${turnName} is playing`
+                ? 'Your turn'
+                : `${turnName} playing`
     return (
       <SnakesTable
         seats={room.players.map((p, index) => ({
@@ -949,12 +964,14 @@ function PlayBoard({
       room.status === 'finished'
         ? ''
         : diceRoll.phase !== 'idle'
-          ? `${myTurn ? selfName : turnName} is rolling the dice`
+          ? `${myTurn ? selfName : turnName} rolling`
           : dice != null
-            ? `${myTurn ? selfName : turnName} is moving a coin`
+            ? myTurn
+              ? 'Tap a glowing coin'
+              : `${turnName} moving`
             : myTurn
-              ? `${selfName}, your turn. Roll the dice.`
-              : `${turnName} is playing`
+              ? 'Your turn'
+              : `${turnName} playing`
     const hint = room.status === 'finished'
       ? ''
       : diceRoll.phase !== 'idle'

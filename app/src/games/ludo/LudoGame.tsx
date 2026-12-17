@@ -287,14 +287,14 @@ export default function LudoGame({ onExit }: Props) {
     const who = names[turn]
     const humanTurn = mode === 'friend' || turn === 0
     const canMoveNow = dice != null && movable(turn, dice).length > 0
-    if (diceRoll.phase !== 'idle') setTurnAlert(`${who} is rolling the dice`)
-    else if (canMoveNow && busy) setTurnAlert(`${who} is moving a coin`)
-    else if (canMoveNow && !walkReady) setTurnAlert(`${who} rolled ${dice}. Watch the number.`)
-    else if (canMoveNow && humanTurn) setTurnAlert(`${who}, ${t('yourTurn')}. Tap a glowing coin.`)
-    else if (canMoveNow) setTurnAlert(`${who} rolled ${dice}. Watch the coin.`)
-    else if (dice != null) setTurnAlert(`${who} rolled ${dice}. No coin can move.`)
-    else if (humanTurn) setTurnAlert(`${who}, ${t('yourTurn')}. Tap the dice.`)
-    else setTurnAlert(`${who} is playing. Watch the board.`)
+    if (diceRoll.phase !== 'idle') setTurnAlert(`${who} rolling`)
+    else if (canMoveNow && busy) setTurnAlert(`${who} moving`)
+    else if (canMoveNow && !walkReady) setTurnAlert(`${who} rolled ${dice}`)
+    else if (canMoveNow && humanTurn) setTurnAlert('Tap a glowing coin')
+    else if (canMoveNow) setTurnAlert(`${who} rolled ${dice}`)
+    else if (dice != null) setTurnAlert(`No move · ${dice}`)
+    else if (humanTurn) setTurnAlert('Your turn')
+    else setTurnAlert(`${who} playing`)
     if (!humanTurn) {
       lastTurn.current = turn
       return
@@ -345,13 +345,14 @@ export default function LudoGame({ onExit }: Props) {
       round={round}
       focus={started}
       fit={started}
+      reactOn={false}
       reactWith={mode === 'computer' ? names[1] : undefined}
     >
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-1">
-          <p className="shrink-0 rounded-[14px] bg-[#fff3d1] px-3 py-1.5 text-center text-xs font-extrabold text-[#7c2d12]">{msg}</p>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <p className="sr-only">{msg}</p>
           <LudoTable
             seats={names.map((name, p) => ({
               name,

@@ -4,7 +4,7 @@ import { play, unlockAudio } from '../../lib/sound'
 import type { ReactionEvent, ReactionFx } from '../../reactions/types'
 import GameShell from '../GameShell'
 import { useDiceRoll } from '../shared/Dice'
-import { ModeSetup, ResultBanner, type PlayMode } from '../shared/kit'
+import { ModeSetup, type PlayMode } from '../shared/kit'
 import { CLIMB_MS, HOP_MS, SLIDE_MS } from './SnakesCanvas'
 import SnakesTable from './SnakesTable'
 import { JUMPS, WALK_DELAY_MS } from './path'
@@ -169,16 +169,14 @@ export default function SnakesLaddersGame({ onExit }: Props) {
               : `${names[turn]} is playing`
   const alert =
     winner != null
-      ? `${names[winner]} reached 100.`
+      ? ''
       : diceRoll.phase !== 'idle'
-        ? `${names[turn]} is rolling the dice`
+        ? `${names[turn]} rolling`
         : paused
           ? `${names[turn]} rolled ${rolled}`
           : busy
-            ? `${names[turn]} is walking`
-            : mode === 'computer' && turn === 0
-              ? `${names[0]}, your turn. Tap the dice.`
-              : `${names[turn]}, your turn.`
+            ? `${names[turn]} walking`
+            : `${names[turn]}, your turn`
 
   return (
     <GameShell
@@ -193,13 +191,14 @@ export default function SnakesLaddersGame({ onExit }: Props) {
       round={round}
       focus={started}
       fit={started}
+      reactOn={false}
       reactWith={mode === 'computer' ? names[1] : undefined}
     >
       {!started ? (
         <ModeSetup mode={mode} setMode={setMode} names={names} setNames={setNames} onStart={start} />
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-1">
-          <p className="shrink-0 rounded-[14px] bg-[#fff3d1] px-3 py-1.5 text-center text-xs font-extrabold text-[#7c2d12]">{msg}</p>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <p className="sr-only">{msg}</p>
           <SnakesTable
             seats={names.map((name, slot) => ({
               name,
@@ -215,15 +214,15 @@ export default function SnakesLaddersGame({ onExit }: Props) {
             alert={alert}
             fx={fx}
             playerIds={['0', '1']}
-            footer={
-              winner != null ? (
-                <>
-                  <ResultBanner text={`${names[winner]} reached 100.`} />
-                  <button type="button" onClick={start} className="mt-2 min-h-10 rounded-2xl bg-[#b91c1c] px-4 text-sm font-extrabold text-white">
-                    Play again
-                  </button>
-                </>
-              ) : null
+            celebration={
+              winner != null
+                ? {
+                    title: 'Congrats',
+                    detail: `${names[winner]} reached 100.`,
+                    actionLabel: 'Play again',
+                    onAction: start,
+                  }
+                : null
             }
           />
         </div>
