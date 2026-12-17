@@ -12,6 +12,10 @@ import LudoTable from './LudoTable'
 type Props = { onExit: () => void }
 
 const ROLL_MS = 15000
+const HOP_MS = 360
+const SEE_DICE_MS = 1100
+const HOLD_RESULT_MS = 1400
+const COMPUTER_THINK_MS = 1700
 
 type Token = { pos: number }
 
@@ -43,14 +47,16 @@ export default function LudoGame({ onExit }: Props) {
   const [dice, setDice] = useState<number | null>(null)
   const [sixes, setSixes] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [walkReady, setWalkReady] = useState(false)
   const [msg, setMsg] = useState('Roll. A 6 leaves the yard.')
   const [rollUntil, setRollUntil] = useState(0)
   const [now, setNow] = useState(Date.now())
   const diceRoll = useDiceRoll()
   const [fx, setFx] = useState<ReactionFx | null>(null)
   const fxSeq = useRef(0)
-  const live = useRef({ tokens, turn, dice, sixes, names, mode, busy })
-  live.current = { tokens, turn, dice, sixes, names, mode, busy }
+  const paceGen = useRef(0)
+  const live = useRef({ tokens, turn, dice, sixes, names, mode, busy, walkReady })
+  live.current = { tokens, turn, dice, sixes, names, mode, busy, walkReady }
   const homeCount = (p: number) => tokens[p].filter((t) => t.pos === 57).length
   const winner = homeCount(0) === 4 ? 0 : homeCount(1) === 4 ? 1 : null
 
@@ -58,6 +64,7 @@ export default function LudoGame({ onExit }: Props) {
     unlockAudio()
     play('deal')
     diceRoll.reset()
+    paceGen.current += 1
     setStarted(true)
     setRound((n) => n + 1)
     setTokens(startTokens())
@@ -66,6 +73,7 @@ export default function LudoGame({ onExit }: Props) {
     setDice(null)
     setSixes(0)
     setBusy(false)
+    setWalkReady(false)
     setMsg('Roll. A 6 leaves the yard.')
     setRollUntil(Date.now() + ROLL_MS)
     setNow(Date.now())
@@ -114,6 +122,7 @@ export default function LudoGame({ onExit }: Props) {
   }
 
   function finishTurn(n: number, keep: boolean) {
+    setWalkReady(false)
     if (n === 6 && keep) {
       setSixes((s) => s + 1)
       setDice(null)
@@ -127,31 +136,46 @@ export default function LudoGame({ onExit }: Props) {
   }
 
   function settle(n: number) {
-    const { turn: who, sixes: run, names: labels, tokens: current } = live.current
+    const { turn: who, sixes: run, names: labels, tokens: current, mode: playMode } = live.current
+    const gen = paceGen.current
+    const human = playMode === 'friend' || who === 0
     if (n === 6) play('six')
     const nextSixes = n === 6 ? run + 1 : 0
     if (nextSixes >= 3) {
       setDice(n)
+      setWalkReady(false)
       setMsg(`${labels[who]} rolled a third 6. Turn lost.`)
       play('out')
       showFx([{ kind: 'ludo.three_sixes', playerId: String(who), at: 'dice' }])
-      setSixes(0)
-      setDice(null)
-      setTurn(1 - who)
-      armRoll()
+      window.setTimeout(() => {
+        if (paceGen.current !== gen) return
+        setSixes(0)
+        setDice(null)
+        setTurn(1 - who)
+        armRoll()
+      }, HOLD_RESULT_MS)
       return
     }
     setDice(n)
+    setWalkReady(false)
     setRollUntil(0)
     const options = movable(who, n, current)
     if (options.length === 0) {
       setMsg(`${labels[who]} rolled ${n}. No move.`)
       showFx([{ kind: 'ludo.no_move', playerId: String(who), at: 'dice' }])
-      window.setTimeout(() => finishTurn(n, n === 6), 500)
+      window.setTimeout(() => {
+        if (paceGen.current !== gen) return
+        finishTurn(n, n === 6)
+      }, HOLD_RESULT_MS)
       return
     }
     if (n === 6) showFx([{ kind: 'ludo.six', playerId: String(who), at: 'dice' }])
-    setMsg(`${labels[who]} rolled ${n}. Tap a glowing coin.`)
+    setMsg(`${labels[who]} rolled ${n}. Watch the number.`)
+    window.setTimeout(() => {
+      if (paceGen.current !== gen) return
+      setWalkReady(true)
+      setMsg(human ? `${labels[who]}, ${t('yourTurn')}. Rolled ${n}. Tap a glowing coin.` : `${labels[who]} rolled ${n}. Watch the coin.`)
+    }, SEE_DICE_MS)
   }
 
   function roll() {
@@ -169,7 +193,7 @@ export default function LudoGame({ onExit }: Props) {
       for (let pos = from + 1; pos <= to; pos++) steps.push(pos)
     }
     for (const pos of steps) {
-      await wait(125)
+      await wait(HOP_MS)
       play('hop')
       setShown((prev) => {
         const next = prev.map((row) => row.map((t) => ({ ...t })))
@@ -180,8 +204,8 @@ export default function LudoGame({ onExit }: Props) {
   }
 
   async function move(index: number) {
-    const { dice: n, turn: who, tokens: current, names: labels } = live.current
-    if (n == null || winner != null || diceRoll.rolling || live.current.busy) return
+    const { dice: n, turn: who, tokens: current, names: labels, walkReady: ready } = live.current
+    if (n == null || winner != null || diceRoll.rolling || live.current.busy || !ready) return
     if (!canMove(who, current[who][index], n)) return
     setBusy(true)
     const from = current[who][index].pos
@@ -226,14 +250,15 @@ export default function LudoGame({ onExit }: Props) {
         ? `${labels[who]} cut a coin. It goes home.${n === 6 ? ' Six! Roll again.' : ''}`
         : `${labels[who]} moved. ${n === 6 ? 'Six! Roll again.' : ''}`,
     )
+    await wait(HOLD_RESULT_MS)
     finishTurn(n, n === 6)
     setBusy(false)
   }
 
   const canPick = useCallback(
     (player: number, index: number) =>
-      dice != null && !diceRoll.rolling && !busy && player === turn && canMove(player, shown[player][index], dice),
-    [busy, dice, diceRoll.rolling, shown, turn],
+      dice != null && walkReady && !diceRoll.rolling && !busy && player === turn && canMove(player, shown[player][index], dice),
+    [busy, dice, diceRoll.rolling, shown, turn, walkReady],
   )
 
   useEffect(() => {
@@ -264,10 +289,12 @@ export default function LudoGame({ onExit }: Props) {
     const canMoveNow = dice != null && movable(turn, dice).length > 0
     if (diceRoll.phase !== 'idle') setTurnAlert(`${who} is rolling the dice`)
     else if (canMoveNow && busy) setTurnAlert(`${who} is moving a coin`)
-    else if (canMoveNow) setTurnAlert(`${who}, tap a glowing coin`)
+    else if (canMoveNow && !walkReady) setTurnAlert(`${who} rolled ${dice}. Watch the number.`)
+    else if (canMoveNow && humanTurn) setTurnAlert(`${who}, ${t('yourTurn')}. Tap a glowing coin.`)
+    else if (canMoveNow) setTurnAlert(`${who} rolled ${dice}. Watch the coin.`)
     else if (dice != null) setTurnAlert(`${who} rolled ${dice}. No coin can move.`)
-    else if (humanTurn) setTurnAlert(`${who}, ${t('yourTurn')}. Roll the dice.`)
-    else setTurnAlert(`${who} is playing`)
+    else if (humanTurn) setTurnAlert(`${who}, ${t('yourTurn')}. Tap the dice.`)
+    else setTurnAlert(`${who} is playing. Watch the board.`)
     if (!humanTurn) {
       lastTurn.current = turn
       return
@@ -276,7 +303,7 @@ export default function LudoGame({ onExit }: Props) {
     lastTurn.current = turn
     play('join')
     if (!turnVoiceOff) speak(`${who}, ${t('yourTurn')}`, lang)
-  }, [started, turn, winner, mode, names, lang, t, turnVoiceOff, dice, diceRoll.phase, busy, tokens])
+  }, [started, turn, winner, mode, names, lang, t, turnVoiceOff, dice, diceRoll.phase, busy, tokens, walkReady])
 
   function muteTurnVoice() {
     setTurnVoiceOff(true)
@@ -286,20 +313,24 @@ export default function LudoGame({ onExit }: Props) {
 
   useEffect(() => {
     if (!started || mode !== 'computer' || turn !== 1 || winner != null || diceRoll.rolling || busy) return
-    const t = window.setTimeout(() => {
+    if (dice != null && !walkReady) return
+    const delay = dice == null ? COMPUTER_THINK_MS : 500
+    const timer = window.setTimeout(() => {
+      if (live.current.busy || live.current.turn !== 1) return
       if (live.current.dice == null) {
         roll()
         return
       }
+      if (!live.current.walkReady) return
       const options = movable(1, live.current.dice, live.current.tokens)
       if (!options.length) return
       const pick =
         options.find((i) => live.current.tokens[1][i].pos === -1 && live.current.dice === 6) ??
         [...options].sort((a, b) => live.current.tokens[1][b].pos - live.current.tokens[1][a].pos)[0]
       void move(pick)
-    }, 520)
-    return () => window.clearTimeout(t)
-  }, [started, mode, turn, dice, winner, tokens, diceRoll.rolling, busy])
+    }, delay)
+    return () => window.clearTimeout(timer)
+  }, [started, mode, turn, dice, winner, tokens, diceRoll.rolling, busy, walkReady])
 
   return (
     <GameShell
@@ -343,11 +374,15 @@ export default function LudoGame({ onExit }: Props) {
                   ? `${names[turn]} is rolling`
                   : dice != null && movable(turn, dice).length === 0
                     ? `${names[turn]} rolled ${dice}. No move.`
-                    : dice != null
-                      ? `${names[turn]} rolled ${dice}. Tap a glowing coin.`
-                      : mode === 'computer' && turn === 1
-                        ? 'Computer is rolling next'
-                        : `${names[turn]}, tap the dice to roll.`
+                    : dice != null && !walkReady
+                      ? `${names[turn]} rolled ${dice}. Watch the number.`
+                      : dice != null && (mode === 'computer' && turn === 1)
+                        ? `${names[turn]} rolled ${dice}. Watch the coin.`
+                        : dice != null
+                          ? `${names[turn]}, ${t('yourTurn')}. Tap a glowing coin.`
+                          : mode === 'computer' && turn === 1
+                            ? 'Computer is playing'
+                            : `${names[turn]}, ${t('yourTurn')}. Tap the dice.`
             }
             timer={winner == null && dice == null && rollUntil ? Math.min(15, Math.max(0, Math.ceil((rollUntil - now) / 1000))) : null}
             alert={turnAlert}

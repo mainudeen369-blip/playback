@@ -106,7 +106,7 @@ export default function LudoTable({
     <div className="flex min-h-0 flex-1 flex-col gap-1">
       {alert && !celebration ? (
         <div role="status" className="flex shrink-0 items-center justify-center gap-2 rounded-[14px] bg-[#211e37] px-3 py-1.5 text-center">
-          <p className="font-display text-sm font-extrabold text-white md:text-base">{alert}</p>
+          <p className="font-display text-base font-extrabold text-white md:text-lg">{alert}</p>
           {onMuteVoice ? (
             <button
               type="button"
@@ -134,7 +134,7 @@ export default function LudoTable({
                       title={seat.name}
                     >
                       {seat.name}
-                      {seat.you ? ' · you' : ''}
+                      {seat.active && seat.you ? ' · your turn' : seat.you ? ' · you' : seat.active ? ' · playing' : ''}
                     </p>
                     <p className="px-1 text-[9px] font-bold text-[#5c3418] md:text-[10px]">{seat.home}/4</p>
                   </div>
