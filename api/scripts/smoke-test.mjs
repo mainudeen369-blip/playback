@@ -45,14 +45,20 @@ async function main() {
 
   let guestA, guestB, guestC, guestD
   await step('guest unique ids', async () => {
-    guestA = await req('/api/auth/guest', { method: 'POST', body: { displayName: '', lang: 'en' } })
-    guestB = await req('/api/auth/guest', { method: 'POST', body: { displayName: 'Player', lang: 'en' } })
+    try {
+      await req('/api/auth/guest', { method: 'POST', body: { displayName: '', lang: 'en' } })
+      throw new Error('empty name should fail')
+    } catch (err) {
+      assert(/Enter your name|400/.test(err.message), err.message)
+    }
+    guestA = await req('/api/auth/guest', { method: 'POST', body: { displayName: 'Haja', lang: 'en' } })
+    guestB = await req('/api/auth/guest', { method: 'POST', body: { displayName: 'Haja', lang: 'en' } })
     assert(guestA.user.isGuest, 'A not guest')
     assert(guestB.user.isGuest, 'B not guest')
     assert(guestA.user.id !== guestB.user.id, 'ids not unique')
+    assert(guestA.user.displayName === 'Haja', `expected Haja, got ${guestA.user.displayName}`)
     assert(guestA.user.displayName !== guestB.user.displayName, 'display names not unique')
-    assert(/^Guest-/i.test(guestA.user.displayName), `expected Guest-*, got ${guestA.user.displayName}`)
-    assert(/^Guest-/i.test(guestB.user.displayName), `expected Guest-*, got ${guestB.user.displayName}`)
+    assert(guestB.user.displayName.startsWith('Haja'), `expected Haja suffix, got ${guestB.user.displayName}`)
   })
 
   let room
@@ -66,8 +72,8 @@ async function main() {
   })
 
   await step('join room', async () => {
-    guestC = await req('/api/auth/guest', { method: 'POST', body: { lang: 'en' } })
-    guestD = await req('/api/auth/guest', { method: 'POST', body: { lang: 'en' } })
+    guestC = await req('/api/auth/guest', { method: 'POST', body: { displayName: 'Meena', lang: 'en' } })
+    guestD = await req('/api/auth/guest', { method: 'POST', body: { displayName: 'Karthik', lang: 'en' } })
     await req(`/api/rooms/${room.code}/join`, { method: 'POST', token: guestB.token })
     await req(`/api/rooms/${room.code}/join`, { method: 'POST', token: guestC.token })
     const joined = await req(`/api/rooms/${room.code}/join`, { method: 'POST', token: guestD.token })

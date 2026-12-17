@@ -85,9 +85,13 @@ app.get('/api/settings/public', (_req, res) => {
 })
 
 app.post('/api/auth/guest', (req, res) => {
-  const lang = req.body?.lang || getSetting('default_language', 'ta')
-  const user = createGuest(req.body?.displayName, lang)
-  res.json({ token: signToken(user), user: publicUser(user) })
+  try {
+    const lang = req.body?.lang || getSetting('default_language', 'ta')
+    const user = createGuest(req.body?.displayName, lang)
+    res.json({ token: signToken(user), user: publicUser(user) })
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Enter your name' })
+  }
 })
 
 app.post('/api/auth/register', (req, res) => {

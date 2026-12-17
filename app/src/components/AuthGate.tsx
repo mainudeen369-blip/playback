@@ -4,18 +4,11 @@ import { useAuth } from '../auth/AuthContext'
 import { useLanguage } from '../i18n/LanguageContext'
 import { play, unlockAudio } from '../lib/sound'
 
-function randomGuestSuggestion() {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  let code = ''
-  for (let i = 0; i < 4; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)]
-  return `Guest-${code}`
-}
-
 export default function AuthGate() {
   const { guest, login, register, loading } = useAuth()
   const { lang, t } = useLanguage()
   const [mode, setMode] = useState<'pick' | 'login' | 'register'>('pick')
-  const [guestName, setGuestName] = useState(() => randomGuestSuggestion())
+  const [guestName, setGuestName] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -83,34 +76,33 @@ export default function AuthGate() {
         )}
 
         {mode === 'pick' && (
-          <div className="mt-5 space-y-3">
+          <form
+            className="mt-5 space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const name = guestName.trim()
+              if (!name || loading || apiOk === false) return
+              unlockAudio()
+              play('join')
+              void run(() => guest(name, lang))
+            }}
+          >
             <label className="block rounded-2xl border border-[#e5d8c5] bg-white p-3">
-              <span className="text-xs font-bold tracking-wide text-[#594e60] uppercase">Guest name (your choice)</span>
-              <div className="mt-2 flex gap-2">
-                <input
-                  value={guestName}
-                  onChange={(e) => setGuestName(e.target.value.slice(0, 24))}
-                  placeholder="e.g. Haja"
-                  className="min-h-11 flex-1 rounded-xl border border-[#cbb896] bg-[#fffaf1] px-3 text-sm font-extrabold"
-                />
-                <button
-                  type="button"
-                  onClick={() => setGuestName(randomGuestSuggestion())}
-                  className="rounded-xl border border-[#cbb896] bg-[#fff9ef] px-3 text-xs font-extrabold"
-                >
-                  Random
-                </button>
-              </div>
-              <p className="mt-1 text-xs text-[#594e60]">Must be unique. Kept until you log out (survives refresh).</p>
+              <span className="text-xs font-bold tracking-wide text-[#594e60] uppercase">{t('displayName')}</span>
+              <input
+                value={guestName}
+                onChange={(e) => setGuestName(e.target.value.slice(0, 24))}
+                placeholder="Your name"
+                autoFocus
+                autoComplete="nickname"
+                required
+                className="mt-2 min-h-11 w-full rounded-xl border border-[#cbb896] bg-[#fffaf1] px-3 text-sm font-extrabold"
+              />
+              <p className="mt-1 text-xs text-[#594e60]">Type your name, then press Enter.</p>
             </label>
             <button
-              type="button"
+              type="submit"
               disabled={loading || apiOk === false || !guestName.trim()}
-              onClick={() => {
-                unlockAudio()
-                play('join')
-                void run(() => guest(guestName.trim(), lang))
-              }}
               className="min-h-12 w-full rounded-xl bg-[#c2410c] text-sm font-extrabold text-white disabled:opacity-50"
             >
               {loading ? 'Signing in…' : t('guest')}
@@ -129,7 +121,7 @@ export default function AuthGate() {
             >
               {t('createAccount')}
             </button>
-          </div>
+          </form>
         )}
 
         {mode !== 'pick' && (

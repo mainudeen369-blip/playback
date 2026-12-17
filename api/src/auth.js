@@ -78,16 +78,15 @@ export function requireAdmin(req, res, next) {
 }
 
 function uniqueDisplayName(desired, shortId) {
-  const raw = (desired || '').trim().slice(0, 24)
-  let base = raw || `Guest-${shortId}`
-  if (/^player$/i.test(base)) base = `Guest-${shortId}`
+  const base = (desired || '').trim().slice(0, 24)
+  if (!base) return ''
   let candidate = base
   let n = 0
   while (findUser((u) => String(u.display_name || '').toLowerCase() === candidate.toLowerCase())) {
     n += 1
     candidate = `${base}-${shortId}${n > 1 ? n : ''}`
     if (n > 20) {
-      candidate = `Guest-${shortId}`
+      candidate = `${base}-${shortId}`
       break
     }
   }
@@ -98,6 +97,7 @@ export function createGuest(displayName, lang = 'en') {
   const id = nanoid()
   const shortId = id.slice(0, 6).toUpperCase()
   const display_name = uniqueDisplayName(displayName, shortId)
+  if (!display_name) throw new Error('Enter your name')
   const user = {
     id,
     username: null,
