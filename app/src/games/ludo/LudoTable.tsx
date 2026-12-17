@@ -126,11 +126,6 @@ export default function LudoTable({
                 </div>
               </div>
             ) : null}
-            <div className="pointer-events-none absolute inset-x-0 bottom-8 z-20 flex justify-center">
-              <div className="pointer-events-auto">
-                <ReactionBurst fx={fx} anchor="tray" board="ludo" playerIds={ids} />
-              </div>
-            </div>
             {celebration ? (
               <div className="absolute inset-0 z-30 flex items-center justify-center rounded-[18px] bg-[#211e37]/22 p-3">
                 <WinnerCelebration
@@ -144,7 +139,22 @@ export default function LudoTable({
               </div>
             ) : null}
       </div>
-      <div className="relative flex h-[92px] w-full shrink-0 items-center justify-center gap-2 overflow-hidden px-2 md:h-full md:w-[112px] md:flex-col">
+      <div className="relative flex h-[92px] w-full shrink-0 items-center justify-center gap-2 overflow-hidden px-2 md:h-full md:w-[140px] md:flex-col">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1 md:flex-col md:items-center">
+          {seats.map((seat, index) => (
+            <div key={`${seat.name}-${index}`} className="flex items-center gap-1">
+              <p
+                className={`max-w-[36vw] truncate rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white md:max-w-[100px] md:text-xs ${seat.active ? 'ring-2 ring-[#f59e0b]' : ''}`}
+                style={{ background: COLORS[index] || COLORS[index % 4] }}
+                title={seat.name}
+              >
+                {seat.name}
+                {seat.you ? ' · you' : ''}
+              </p>
+              <ReactionBurst fx={fx} compact playerId={ids[index]} />
+            </div>
+          ))}
+        </div>
         {timer != null ? (
           <p
             className={`absolute top-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold md:static ${timer <= 5 ? 'bg-[#9f1239] text-white' : 'bg-[#211e37] text-[#fff7e8]'}`}

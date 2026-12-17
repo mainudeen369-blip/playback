@@ -489,6 +489,19 @@
   border-radius: 12px;
 }
 
+.reaction-name-pop {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.reaction-bubble-name {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border-width: 2px;
+}
+
 .reaction-emoji-dice {
   font-size: 28px;
 }

@@ -21,6 +21,8 @@ type Props = {
   anchor?: 'board' | 'dice' | 'tray'
   board?: 'ludo' | 'snakes'
   playerIds?: string[]
+  playerId?: string
+  compact?: boolean
 }
 
 function pickClip(clips?: ReactionClip[]) {
@@ -41,7 +43,7 @@ function Bubble({ pop, lang }: { pop: Pop; lang: string }) {
   )
 }
 
-export default function ReactionBurst({ fx, anchor = 'tray' }: Props) {
+export default function ReactionBurst({ fx, anchor = 'tray', playerId, compact = false }: Props) {
   const { t } = useLanguage()
   const lang = useReactionLang()
   const pack = useReactions(lang)
@@ -61,11 +63,17 @@ export default function ReactionBurst({ fx, anchor = 'tray' }: Props) {
         : anchor === 'board'
           ? fx.events.filter((event) => !DICE_KINDS.has(event.kind))
           : fx.events
-    if (!wanted.length) return
+    const mine = playerId != null && playerId !== ''
+      ? wanted.filter((event) => String(event.playerId ?? '') === String(playerId))
+      : wanted
+    if (!mine.length) {
+      setPops([])
+      return
+    }
     setClosedSeq(0)
     setPops(
-      wanted.map((event, i) => ({
-        key: `${fx.seq}-${anchor}-${i}`,
+      mine.map((event, i) => ({
+        key: `${fx.seq}-${anchor}-${playerId || 'all'}-${i}`,
         event,
         clip: pickClip(pack?.clips?.[event.kind]),
         action: actions.get(event.kind),
@@ -74,9 +82,20 @@ export default function ReactionBurst({ fx, anchor = 'tray' }: Props) {
     )
     const timer = window.setTimeout(() => setPops([]), 3800)
     return () => window.clearTimeout(timer)
-  }, [fx, anchor, pack, actions])
+  }, [fx, anchor, pack, actions, playerId])
 
   if (!pops.length || closedSeq === fx?.seq) return null
+
+  if (compact) {
+    const pop = pops[0]
+    return (
+      <div className="reaction-name-pop" role="status">
+        <div className="reaction-bubble reaction-bubble-name">
+          <ReactionMedia url={pop.clip?.url} mime={pop.clip?.mime} fallback={pop.action?.fallback || '😂'} />
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="reaction-tray" role="status">
