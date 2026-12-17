@@ -122,6 +122,7 @@ async function rememberRemoteClips(clips: ReactionClip[]) {
       const res = await fetch(mediaHref(clip.url))
       if (!res.ok) continue
       const blob = await res.blob()
+      if (blob.size < 512) continue
       await saveVaultClip({
         lang: clip.lang,
         action: clip.action,
@@ -177,6 +178,7 @@ export async function savePackCache(lang: string, pack: ReactionPack) {
         const res = await fetch(mediaHref(clip.url))
         if (!res.ok) continue
         const blob = await res.blob()
+        if (blob.size < 512) continue
         await saveVaultClip({
           lang: clip.lang || lang,
           action: clip.action || action,
@@ -217,7 +219,8 @@ export async function loadPackCache(lang: string): Promise<ReactionPack | null> 
           row.action === (clip.action || action) &&
           row.originalName === (clip.originalName || clip.id),
       )
-      clips[action].push(item ? { ...clip, url: URL.createObjectURL(item.blob) } : clip)
+      if (item && item.blob.size >= 512) clips[action].push({ ...clip, url: URL.createObjectURL(item.blob) })
+      else if (!item && clip.url) clips[action].push(clip)
     }
   }
   return { ...pack, clips }

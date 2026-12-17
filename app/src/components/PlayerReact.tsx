@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../api/client'
 import { useLanguage } from '../i18n/LanguageContext'
 import { useReactionLang } from '../reactions/ReactionLangContext'
 import { useReactions } from '../reactions/useReactions'
 import type { ReactionClip } from '../reactions/types'
+import ReactionMedia from './ReactionMedia'
 
 export const REACT_EMOJIS = ['😂', '😭', '😎', '😱', '🤩', '🔥', '👏', '😤'] as const
 
@@ -16,11 +16,6 @@ export type LiveReact = {
   clipUrl?: string
   mime?: string
   at: number
-}
-
-function mediaUrl(url: string) {
-  if (!url || url.startsWith('http') || url.startsWith('blob:')) return url
-  return `${api.base}${url}`
 }
 
 export function packClipList(clips?: Record<string, ReactionClip[]>) {
@@ -53,11 +48,13 @@ export function PlayerReactStrip({ reacts }: { reacts: LiveReact[] }) {
       {live.map((item) => (
         <div key={item.seq} className="flex max-w-[40%] items-center gap-1 rounded-full bg-white/90 px-1.5 py-0.5 shadow-sm ring-1 ring-[#e6d9c6]">
           {item.clipUrl ? (
-            item.mime?.startsWith('video/') ? (
-              <video src={mediaUrl(item.clipUrl)} autoPlay muted playsInline className="h-7 w-7 rounded-full object-cover" />
-            ) : (
-              <img src={mediaUrl(item.clipUrl)} alt="" className="h-7 w-7 rounded-full object-cover" />
-            )
+            <ReactionMedia
+              url={item.clipUrl}
+              mime={item.mime}
+              fallback={item.emoji || '😂'}
+              className="h-7 w-7 rounded-full object-cover"
+              emojiClassName="text-base leading-none"
+            />
           ) : (
             <span className="text-base leading-none">{item.emoji || '😂'}</span>
           )}
@@ -133,11 +130,13 @@ export function PlayerReactDock({
               className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-[#e6d9c6] disabled:opacity-40"
               aria-label="Send reaction clip"
             >
-              {clip.mime.startsWith('video/') ? (
-                <video src={mediaUrl(clip.url)} muted className="h-full w-full object-cover" />
-              ) : (
-                <img src={mediaUrl(clip.url)} alt="" className="h-full w-full object-cover" />
-              )}
+              <ReactionMedia
+                url={clip.url}
+                mime={clip.mime}
+                fallback="🎬"
+                className="h-full w-full object-cover"
+                emojiClassName="text-lg"
+              />
             </button>
           ))}
           <button

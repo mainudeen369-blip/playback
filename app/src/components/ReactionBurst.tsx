@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../api/client'
 import { useLanguage } from '../i18n/LanguageContext'
 import { DEFAULT_ACTIONS } from '../reactions/defaults'
 import { useReactionLang } from '../reactions/ReactionLangContext'
 import { useReactions } from '../reactions/useReactions'
 import type { ReactionAction, ReactionClip, ReactionEvent, ReactionFx } from '../reactions/types'
+import ReactionMedia from './ReactionMedia'
 
 const DICE_KINDS = new Set(['ludo.six', 'ludo.no_move', 'ludo.three_sixes', 'snakes.six'])
 
@@ -23,11 +23,6 @@ type Props = {
   playerIds?: string[]
 }
 
-function mediaUrl(url: string) {
-  if (!url || url.startsWith('http')) return url
-  return `${api.base}${url}`
-}
-
 function pickClip(clips?: ReactionClip[]) {
   if (!clips?.length) return undefined
   return clips[Math.floor(Math.random() * clips.length)]
@@ -35,20 +30,11 @@ function pickClip(clips?: ReactionClip[]) {
 
 function Bubble({ pop, lang }: { pop: Pop; lang: string }) {
   const clip = pop.clip
-  const isVideo = Boolean(clip && clip.mime.startsWith('video/'))
   const caption = pop.action?.caption?.[lang] || pop.action?.caption?.en || ''
   return (
     <div className="reaction-tray-pop" style={{ animationDelay: `${pop.delay}ms` }}>
       <div className="reaction-bubble reaction-bubble-tray">
-        {clip ? (
-          isVideo ? (
-            <video src={mediaUrl(clip.url)} autoPlay muted playsInline loop={false} className="reaction-media" />
-          ) : (
-            <img src={mediaUrl(clip.url)} alt="" className="reaction-media" />
-          )
-        ) : (
-          <span className="reaction-emoji reaction-emoji-tray">{pop.action?.fallback || '😂'}</span>
-        )}
+        <ReactionMedia url={clip?.url} mime={clip?.mime} fallback={pop.action?.fallback || '😂'} />
       </div>
       {caption ? <p className="reaction-caption">{caption}</p> : null}
     </div>

@@ -166,6 +166,29 @@ function rows() {
   return db.getState().reactions
 }
 
+const MIN_CLIP_BYTES = 512
+
+function clipBytes(row) {
+  if (row?.data) {
+    try {
+      return Buffer.from(row.data, 'base64').length
+    } catch {
+      return 0
+    }
+  }
+  const filePath = clipPath(row)
+  if (!filePath) return 0
+  try {
+    return fs.statSync(filePath).size
+  } catch {
+    return 0
+  }
+}
+
+function isUsableClip(row) {
+  return Boolean(row?.id) && clipBytes(row) >= MIN_CLIP_BYTES
+}
+
 function publicClip(row) {
   return {
     id: row.id,
@@ -184,7 +207,7 @@ export function reactionCatalog() {
 
 export function listReactionClips(lang, action) {
   return rows()
-    .filter((row) => (!lang || row.lang === lang) && (!action || row.action === action))
+    .filter((row) => (!lang || row.lang === lang) && (!action || row.action === action) && isUsableClip(row))
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
     .map(publicClip)
 }
